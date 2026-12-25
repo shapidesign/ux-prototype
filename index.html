@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>יום קניות · פרוטוטייפ</title>
+<meta name="description" content="פרוטוטייפ אינטראקטיבי: משאירים את השקיות בחנות, הן מגיעות למלון.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1c1c' stroke-width='2' stroke-linejoin='round'><path d='M5 8h14l1 13H4zM9 8V6a3 3 0 0 1 6 0v2'/></svg>">
+<link rel="preload" href="fonts/leon-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="panel" aria-label="מצבי קצה">
+  <div class="p-head">
+    <h1>מה אם?</h1>
+    <button class="round" data-act="panel" id="panel-x" aria-label="סגירה"></button>
+  </div>
+  <p class="p-lead">כל שורה פותחת את האפליקציה בדיוק ברגע שבו משהו חורג מהיום הרגיל.</p>
+  <nav id="scenarios"></nav>
+  <label class="p-hits"><input type="checkbox" id="hits"> להראות אזורי לחיצה ומידות</label>
+</aside>
+
+<main id="phone" aria-label="האפליקציה">
+  <div id="status"><span dir="ltr">9:41</span><button id="whatif" data-act="panel">מה אם?</button><i></i></div>
+  <div id="app"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</main>
+
+<aside id="notes" aria-live="polite">
+  <div id="note"></div>
+  <figure id="qrbox">
+    <img src="assets/qr.svg" alt="קוד QR לפתיחת הפרוטוטייפ בטלפון" width="148" height="148">
+    <figcaption><b>לנסות בטלפון</b>סורקים עם המצלמה והאפליקציה נפתחת במסך מלא.</figcaption>
+  </figure>
+</aside>
+<script src="icons.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
