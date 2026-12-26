@@ -24,7 +24,7 @@ function reset(id) {
   const s = scn.set;
   S = {
     friends: [], wait: ['sephora'], split: 'bags', filter: 'all', area: 'הכל', q: '', hotel: 0, slot: 0, desk: true, pay: 'apple', scans: 0,
-    tog: { day: true, near: true, close: true, ship: true }, chat: null, notice: null, just: null, shop: 0, ...s,
+    card: { num: '', exp: '', cvv: '' }, self: [], wallet: scn.id !== 'start', tog: { day: true, near: true, close: true, ship: true }, chat: null, notice: null, just: null, shop: 0, ...s,
     bags: typeof s.bags === 'function' ? s.bags() : [], friends: (s.friends || []).slice(),
   };
   S.open = S.bags.length > 0 || ['day', 'code'].includes(scn.at);
@@ -49,50 +49,51 @@ function ship() {
   S.eta = S.late ? '22:25' : '21:40';
 }
 const isWait = b => S.wait.includes(b.id);
-const pickT = b => { const m = 14 + S.bags.indexOf(b) * 2; return `20:${String(m).padStart(2, '0')}`; };
+const pickT = b => { if (S.picked?.[b.id]) return S.picked[b.id]; const m = 14 + S.bags.indexOf(b) * 2; return `20:${String(m).padStart(2, '0')}`; };
 
 // ---------- ניווט ----------
-const PARENT = { hello2: 'hello1', hello3: 'hello2', day: 'home', cart: 'day', receipt: 'cart', map: 'day', join: 'day', code: 'day', sum: 'day', confirm: 'sum', photos: 'track', photo: 'track', done: 'track', profile: 'home', shared: 'profile', chat: 'profile' };
+const PARENT = { hello2: 'hello1', hello3: 'hello2', day: 'home', cart: 'day', receipt: 'cart', map: 'day', join: 'day', code: 'day', sum: 'day', confirm: 'sum', photos: 'track', photo: 'track', call: 'track', done: 'track', wallet: 'hello2', profile: 'home', shared: 'profile', chat: 'profile' };
 let keep = false;
 const go = (p, replace) => { const h = `#/${scn.id}/${p}`; if (replace) { keep = true; location.replace(h); } else location.hash = h; };
 const back = to => history.state?.d > 0 && !to ? history.back() : go(to || parentOf());
-const parentOf = () => { const p = route()[1]; return p === 'profile' && S.open ? 'day' : PARENT[p] || 'home'; };
+const parentOf = () => { const [, p, x] = route(); return p === 'remove' ? 'receipt/' + x : p === 'profile' && S.open ? 'day' : PARENT[p] || 'home'; };
 const route = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
 const jump = id => { depth = -1; const x = SCENARIOS.find(s => s.id === id); const h = `#/${id}/${x.at}`; reset(id); if (location.hash === h) { history.replaceState({ d: 0 }, ''); depth = 0; onRoute(); } else location.hash = h; };
 
 function onRoute() {
-  timers.forEach(clearTimeout); timers = [];
+  timers.forEach(clearTimeout); timers = []; simId++;
   let [id, name, param] = route();
   if (!SCENARIOS.some(x => x.id === id) || !SCREENS[name]) { id = scn?.id || 'start'; reset(id); history.replaceState(null, '', `#/${id}/${scn.at}`); [id, name, param] = route(); }
   if (!S || scn.id !== id) reset(id);
   if (history.state?.d == null) { if (!keep) depth++; history.replaceState({ d: depth }, ''); dir = 'f'; }
   else { dir = history.state.d < depth ? 'b' : 'f'; depth = history.state.d; }
   keep = false;
-  if (['receipt', 'photo'].includes(name) && !find(param)) return go('day', true);
+  if (['receipt', 'photo', 'remove'].includes(name) && !find(param)) return go('day', true);
   if (name === 'confirm' && !S.bags.length) return go('day', true);
   if (name === 'code' && S.closed) return go('day', true);
-  if (['track', 'photos', 'photo', 'done'].includes(name) && !S.paid) { if (!S.bags.length) return go('day', true); ship(); }
-  render(true); AFTER[name]?.();
+  if (['track', 'photos', 'photo', 'call', 'done'].includes(name) && !S.paid) { if (!S.bags.length) return go('day', true); ship(); }
+  render(true); AFTER[name]?.(param);
 }
 
-const SHEETS = { join: 'day', confirm: 'sum', photos: 'track', photo: 'track' };
-let lastName = '';
+const SHEETS = { join: 'day', confirm: 'sum', photos: 'track', photo: 'track', call: 'track', remove: 'receipt' };
+let lastName = ''; const IMG = {};
 function render(fresh) {
   const [, name, param] = route(), same = !fresh;
   const f = $$('button,a,input,summary,[tabindex]', app), at = f.indexOf(document.activeElement);
-  const tops = same ? $$('.body,.tr,.row-x,.seg', app).map(e => [e.scrollTop, e.scrollLeft]) : [];
+  const tops = same ? $$('.body,.tr,.row-x,.seg,.car', app).map(e => [e.scrollTop, e.scrollLeft]) : [];
   const opens = same ? $$('details', app).map(d => d.open) : [];
   const base = SHEETS[name];
   let h;
   if (base) {
     const still = same || SHEETS[lastName] === base;
-    h = `<div class="scr" inert>${SCREENS[base]()}</div><button class="scrim" data-act="back" aria-label="סגירה" tabindex="-1"${still ? ' style="animation:none"' : ''}></button>
+    h = `<div class="scr" inert>${SCREENS[base](param)}</div><button class="scrim" data-act="back" aria-label="סגירה" tabindex="-1"${still ? ' style="animation:none"' : ''}></button>
       <section class="sheet ${still ? '' : 'up'}" role="dialog" aria-modal="true"><div class="grab"></div>${SCREENS[name](param)}</section>`;
   } else h = `<div class="scr ${same || SHEETS[lastName] === name ? '' : 'in-' + dir}">${SCREENS[name](param)}</div>`;
   app.innerHTML = h;
+  $$('.geo>img', app).forEach(i => { const k = i.getAttribute('src'); IMG[k] ? i.replaceWith(IMG[k]) : IMG[k] = i; }); // אותה תמונה, בלי הבהוב
   if (same) {
     $$('details', app).forEach((d, i) => d.open = !!opens[i]);
-    $$('.body,.tr,.row-x,.seg', app).forEach((e, i) => { if (tops[i]) [e.scrollTop, e.scrollLeft] = tops[i]; });
+    $$('.body,.tr,.row-x,.seg,.car', app).forEach((e, i) => { if (tops[i]) [e.scrollTop, e.scrollLeft] = tops[i]; });
     if (at >= 0) $$('button,a,input,summary,[tabindex]', app)[at]?.focus({ preventScroll: true });
   }
   lastName = name;
@@ -120,18 +121,21 @@ const hello = (i, icon, t, mid, cta, alt) => `
 const togs = [['ship', 'bag', 'השליח אסף את השקיות'], ['near', 'map', 'חנות שותפה קרובה'], ['close', 'clock', 'לפני שהחנויות נסגרות'], ['day', 'bell', 'התראות במהלך היום']];
 const togList = () => `<div class="card list">${togs.map(([k, i, t]) => `<div class="item">${ic(i)}<span class="grow">${t}</span>${sw('tog:' + k, S.tog[k], t)}</div>`).join('')}</div>`;
 
+const hotels = a => `<div class="col" role="radiogroup" aria-label="לאן לשלוח">${a.map(i => { const h = HOTELS[i], on = i === S.hotel, loc = i === LOC, ask = loc && S.loc !== true;
+  return `<button class="card item ${on ? 'k' : ''}" role="radio" aria-checked="${on}" data-act="hotel:${i}">${ic(loc ? 'pin' : i ? 'star' : 'mail')}<span class="stack grow"><b class="clip" style="font-size:17px">${ask ? 'המיקום הנוכחי' : L(h.n)}</b><span class="sub sm">${ask ? (S.loc === 'busy' ? 'מאתרים אותך' : 'נמצא את הכתובת לבד') : i ? h.s : 'מצאנו במייל · Midtown'}</span></span><i class="rad"></i></button>`; }).join('')}</div>`;
+
 // ---------- מסכים ----------
 const SCREENS = {
-  hello1: () => hello(1, 'hotel', 'איפה ישנים?', `<div class="card k rc"><span class="sub sm" style="display:flex;gap:10px;align-items:center">${ic(S.hotel ? 'star' : 'mail')} ${S.hotel ? 'מלון שמור' : 'מצאנו במייל'}</span><b style="font-size:20px">${L(HOTELS[S.hotel].n)}</b></div>`, ['כן, זה המלון', 'data-go="hello2"'], ['מלון אחר', 'data-act="hotel"']),
+  hello1: () => hello(1, 'hotel', 'איפה ישנים?', hotels([0, LOC, 2, 3]), [S.hotel === LOC ? 'כן, לכאן' : 'כן, זה המלון', S.loc === 'busy' ? 'disabled' : 'data-go="hello2"']),
   hello2: () => hello(2, 'card', 'איך משלמים?', '<p class="sub" style="font-size:17px">רק בסוף היום, על משלוח אחד.</p>', ['Apple Pay', 'data-act="setpay:apple"'], ['כרטיס אחר', 'data-act="setpay:card"']),
   hello3: () => hello(3, 'bell', 'מה לעדכן?', togList() + '<p class="sub sm">הכל דלוק כברירת מחדל. אפשר לשנות בכל רגע בפרופיל.</p>', ['המשך', 'data-go="home"']),
 
   home: () => `<div class="home"><button class="round" style="align-self:flex-end" data-go="profile" aria-label="פרופיל והגדרות">${ic('user', 24)}</button>
     <h1 class="h1" style="margin-top:10px">שלום ${ME},</h1><p style="font-size:22px">מה קונים היום בניו יורק?</p>
     <p class="sub" style="display:flex;gap:6px;align-items:center;margin-top:10px">${ic('pin', 18)} <bdi>Midtown</bdi><span style="width:8px"></span>${ic('sun', 18)} ${L('18°')} · שמשי עד הערב</p>
-    <div class="hmap">${[[82, 10], [15, 38], [87, 55], [27, 88], [75, 92]].map(([x, y]) => `<button class="dot" style="left:${x}%;top:${y}%" data-go="map" aria-label="חנות שותפה, פתיחת המפה">${ic('bag', 15)}</button>`).join('')}
-    <button class="go" data-act="start">${S.open ? 'חזרה<br>ליום הקניות' : 'התחלת<br>יום קניות'}</button></div>
-    <div class="card how"><b>איך זה עובד?</b><span>${ic('qr', 24)}מראים קוד</span><span>${ic('bag', 24)}משאירים שקית</span><span>${ic('hotel', 24)}מקבלים במלון</span></div></div>`,
+    <div class="hmap">${geo('mid', YOU, SHOPS.map((s, i) => s.d < 480 ? '' : `<button class="dot" style="${at('mid', s.at)}" data-act="toshop:${i}" aria-label="${esc(s.n)}, פתיחת המפה">${ic('bag', 15)}</button>`).join(''))}
+    <button class="go" data-act="start">${S.open ? 'חזרה<br>ליום הקניות' : 'התחלת<br>יום קניות'}${ic('chevL', 26)}</button></div>
+    <div class="how"><b>איך זה עובד?</b><span>${ic('qr', 20)}מראים קוד</span><span>${ic('bag', 20)}משאירים שקית</span><span>${ic('hotel', 20)}מקבלים במלון</span></div></div>`,
 
   day: () => {
     const n = S.bags.length, j = S.just;
@@ -149,10 +153,11 @@ const SCREENS = {
 
   cart: () => {
     const n = S.bags.length, big = n > TIER;
-    if (!n && !S.pending) return `<div class="body">${roundBack()}<h1 class="h1">הסל עוד ריק</h1><p class="sub">מראים את הקוד בקופה, משאירים את השקית בחנות, והיא מופיעה כאן.</p></div><div class="foot"><button class="btn" data-go="code">להצגת הקוד</button><button class="link" data-go="map">חנויות שותפות באזור</button></div>`;
+    if (!n && !S.pending && !S.self.length) return `<div class="body">${roundBack()}<h1 class="h1">הסל עוד ריק</h1><p class="sub">מראים את הקוד בקופה, משאירים את השקית בחנות, והיא מופיעה כאן.</p></div><div class="foot"><button class="btn" data-go="code">להצגת הקוד</button><button class="link" data-go="map">חנויות שותפות באזור</button></div>`;
     return `<div class="body">${roundBack()}<div class="stick"><h1 class="h1">כל הסל</h1><p class="sub">${bags(n)} · ${nis(sumAll())} בקניות</p>${n > 12 ? `<input class="field" style="margin-top:12px" type="search" id="q" placeholder="חיפוש חנות" aria-label="חיפוש חנות" value="${esc(S.q)}">` : ''}</div>
     ${S.pending ? `<div class="card dash item">${ic('bag', 24)}<span class="stack grow"><b>שקית מחכה לקליטה</b><span class="sub sm">נסרקה בקופה. הפרטים יופיעו לבד.</span></span></div>` : ''}
     <div class="col" id="list">${cartList(big)}</div>
+    ${S.self.length ? `<div class="col"><h2 class="lbl">לאיסוף עצמי מהחנות · ${S.self.length}</h2>${S.self.map(b => `<div class="card dash item">${ic('bag', 24)}<span class="stack grow"><b><bdi>${b.s}</bdi></b><span class="sub sm">לא במשלוח. מחכה לך בחנות.</span></span><button class="link" style="padding:0 4px" data-act="restore:${b.id}">החזרה למשלוח</button></div>`).join('')}</div>` : ''}
     <div class="box col" style="gap:4px"><b style="font-size:17px">הערכת משלוח: ${nis(fee(n))}</b><p class="sub sm">${n < TIER ? `משלוח אחד לכל השקיות, לא לפי חנות. עד ${TIER} שקיות באותו מחיר.` : `${TIER} שקיות ראשונות ב־${nis(BASE)}, וכל ${TIER} נוספות ב־${nis(STEP)}. ${nextTier()}`}</p></div>
     <p class="sub sm c">שקית לא נכונה? פותחים אותה ומסירים, עד שהשליח אוסף.</p></div>`;
   },
@@ -167,14 +172,16 @@ const SCREENS = {
       <div class="line sm"><span class="sub">קוד היום</span><b>${L(CODE)}</b></div><div class="line sm"><span class="sub">מספר קבלה</span>${L(b.id.slice(0, 2).toUpperCase() + '-' + (77310 + i))}</div></div>
     <div class="col"><div class="photo" style="height:160px" role="img" aria-label="צילום הקבלה"></div><p class="sub sm c">הקבלה המקורית מהקופה</p></div>
     <div class="box" style="display:flex;gap:14px;align-items:center">${ic('lock')}<span class="stack">${!S.paid || isWait(b) ? `<span>השקית אטומה ומחכה לאיסוף</span><span class="sub sm">השליח אוסף מ־<bdi>${b.s}</bdi> בערב</span>` : `<span>השקית אטומה אצל השליח</span><span class="sub sm">נאספה ב־${pickT(b)}</span>`}</span></div>
-    ${S.paid ? '' : `<button class="link g" data-act="remove:${id}">הסרת השקית מהמשלוח</button>`}</div>
+    ${S.paid ? '' : `<button class="link g" data-go="remove/${id}">הסרת השקית מהמשלוח</button>`}</div>
     ${cut ? `<div class="foot edge">${sum}</div>` : ''}`;
   },
 
-  map: () => { const s = SHOPS[S.shop]; return `<div class="map"><div class="in">${SHOPS.map((x, i) => `<button class="pin ${i === S.shop ? 'L' : 'p'}" style="left:${x[3]}%;top:${x[4]}%" data-act="shop:${i}" aria-label="${esc(x[0])}">${ic('bag', 17)}</button>`).join('')}
-    <span class="pin" style="left:50%;top:92%"><i style="width:14px;height:14px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 4px #fff"></i></span></div><button class="round w" style="position:absolute;right:20px;top:calc(env(safe-area-inset-top) + 50px)" data-act="back" aria-label="חזרה">${ic('back', 24)}</button></div>
-    <div class="over"><h1 class="h2">חנויות שותפות באזור</h1><div class="col tr" style="max-height:204px">${SHOPS.map((x, i) => `<button class="card item ${i === S.shop ? 'k' : ''}" style="flex:none;${i === S.shop ? 'background:var(--fill)' : ''}" data-act="shop:${i}" aria-pressed="${i === S.shop}"><span class="stack grow"><b><bdi>${x[0]}</bdi></b><span class="sub sm">${x[1]} · פתוח עד ${x[2]}</span></span></button>`).join('')}</div>
-    <a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s[0] + ' Midtown New York')}">${ic('nav')}<span>ניווט ל־<bdi>${s[0]}</bdi></span></a></div>`; },
+  map: () => { const s = SHOPS[S.shop];
+    return `<div class="map drag">${geo('mid', mid(s), `${SHOPS.map((x, i) => `<button class="pin ${i === S.shop ? 'L' : 'p'}" style="${at('mid', x.at)}" data-act="shop:${i}" aria-label="${esc(x.n)}, ${dist(x)}">${ic('bag', 17)}<bdi class="pl">${x.n}</bdi></button>`).join('')}<span class="you" style="${at('mid', YOU)}" role="img" aria-label="המיקום שלך"><i>${ME[0]}</i><b>את כאן</b></span>`)}
+    <button class="round w" style="position:absolute;right:20px;top:calc(var(--top) + 2px)" data-act="back" aria-label="חזרה">${ic('back', 24)}</button></div>
+    <div class="over"><div><h1 class="h2">חנויות שותפות באזור</h1><p class="sub sm">${SHOPS.length} חנויות, מהקרובה לרחוקה. מחליקים כדי לעבור ביניהן.</p></div>
+    <div class="car" tabindex="-1">${SHOPS.map((x, i) => `<button class="card item ${i === S.shop ? 'k' : ''}" data-act="shop:${i}" aria-pressed="${i === S.shop}"><span class="round">${ic('bag', 22)}</span><span class="stack grow"><b style="font-size:18px"><bdi>${x.n}</bdi></b><span class="sm b">${dist(x)} · ${walk(x)} דק׳ הליכה</span><span class="sub sm">פתוח עד ${x.till}</span></span></button>`).join('')}</div>
+    <a class="btn" id="nav" target="_blank" rel="noopener" href="${navUrl(s)}">${ic('nav')}<span>ניווט ל־<bdi>${s.n}</bdi></span></a></div>`; },
 
   join: () => `<div class="body"><div class="between"><h1 class="h1">קונים יחד</h1>${roundX}</div><p class="sub">השקיות של כולן יגיעו במשלוח אחד, וכל אחת תראה מה שלה.</p>
     <img src="assets/qr-join.svg" width="160" height="160" alt="קוד QR להצטרפות" style="align-self:center;border:1.5px solid var(--line);border-radius:14px"><b class="c" style="font-size:18px">${L(CODE)}</b>
@@ -211,31 +218,54 @@ const SCREENS = {
   confirm: () => {
     const f = nis(fee(S.bags.length)), fd = S.friendDecline;
     return `<div class="body"><h1 class="h1">רגע לפני ששולחים</h1>
-    <div class="col"><span class="lbl">לאן?</span><div class="card k item">${ic('hotel')}<span class="stack grow"><b class="clip">${L(HOTELS[S.hotel].n)}</b><span class="sub sm">${S.hotel ? 'מלון שמור' : 'המלון שלך בטיול הזה'}</span></span><button class="link" style="padding:0 4px" data-act="hotel">שינוי</button></div>
-      ${S.hotel ? notice('alert', 'המלון הזה במילאנו', 'השקיות נמצאות בניו יורק, ולכן אי אפשר לשלוח לשם. בחרי מלון בניו יורק.') : ''}</div>
+    <div class="col"><span class="lbl">לאן?</span>${S.pick ? hotels([0, LOC, 2, 3, ABROAD]) : `<div class="card k item">${ic(S.hotel === LOC ? 'pin' : 'hotel')}<span class="stack grow"><b class="clip">${L(HOTELS[S.hotel].n)}</b><span class="sub sm">${HOTELS[S.hotel].s}</span></span><button class="link" style="padding:0 4px" data-act="pickhotel">שינוי</button></div>`}
+      ${S.hotel === ABROAD ? notice('alert', 'המלון הזה במילאנו', 'השקיות נמצאות בניו יורק, ולכן אי אפשר לשלוח לשם. בחרי מלון בניו יורק.') : ''}</div>
     <div class="col"><span class="lbl">מתי?</span><div class="slots">${SLOTS.map((s, i) => `<button class="chip" data-act="slot:${i}" aria-pressed="${i === S.slot}">${L(s)}</button>`).join('')}</div></div>
     <div class="box fill" style="display:flex;align-items:center;gap:10px;padding:8px 18px"><span class="stack grow"><span>להשאיר בקבלה של המלון</span><span class="sub sm">${S.desk ? 'אין צורך להיות בחדר' : 'השליח יתקשר ויחכה 10 דקות בלובי'}</span></span>${sw('desk', S.desk, 'להשאיר בקבלה של המלון')}</div>
     ${fd ? notice('alert', `הכרטיס של ${fd} נדחה`, `המשלוח יוצא בכל מקרה. החלק שלה, ${nis(share(fd))}, יתווסף אלייך ונשלח לה בקשה להחזיר.`, `<button class="link start" data-act="remind">${S.reminded ? 'התזכורת נשלחה' : `לשלוח ל${fd} תזכורת עכשיו`}</button>`) : ''}
     ${S.failed ? `<div role="alert">${notice('alert', 'התשלום לא עבר', 'Apple Pay דחה את החיוב. לא חויבת, והשקיות שמורות עד 23:00.')}</div>`
       : `<div class="box col fill"><div class="between"><span style="display:flex;gap:10px">${ic('card')}${S.friends.length ? 'תשלום אחד לכולן' : 'תשלום'} · ${pay()}</span><b class="num" style="font-size:18px">${f}</b></div>${S.friends.length && !fd ? `<p class="sub sm">החלק של ${S.friends.length === 1 ? `${S.friends[0]} (${nis(share(S.friends[0]))})` : 'כל חברה'} יורד אוטומטית מהכרטיס שלה. אף אחת לא מחכה לשנייה.</p>` : ''}</div>`}</div>
     <div class="foot">${S.failed ? `<button class="btn" data-act="paycard"><span>לשלם ${f} בכרטיס ${L('4411')}</span></button><button class="link" data-act="pay">לנסות שוב ב־Apple Pay</button>`
-      : `<button class="btn" data-act="pay" ${S.busy || S.hotel ? 'disabled' : ''}>${S.busy ? 'רגע, מאשרים' : 'תשלום ושליחה'}</button><button class="link" data-act="today">חזרה לקניות</button>`}</div>`;
+      : `<button class="btn" data-act="pay" ${S.busy || S.hotel === ABROAD || S.loc === 'busy' ? 'disabled' : ''}>${S.busy ? 'רגע, מאשרים' : 'תשלום ושליחה'}</button><button class="link" data-act="today">חזרה לקניות</button>`}</div>`;
   },
 
   track: () => {
     const n = S.bags.length, w = S.bags.filter(isWait), got = n - w.length, many = n > 5, order = many ? [...w, ...S.bags.filter(b => !isWait(b)).reverse()] : [...S.bags.filter(b => !isWait(b)), ...w];
-    const t = S.moved ? 'נדחה למחר' : S.nobody ? 'השליח למטה' : S.late ? 'בדרך, קצת באיחור' : 'בדרך למלון';
+    const road = !w.length && (!S.sim || S.sealed);
+    const t = S.moved ? 'נדחה למחר' : S.nobody ? 'השליח למטה' : S.arrived ? 'השליח במלון' : S.late ? 'בדרך, קצת באיחור' : w.length ? 'השליח אוסף' : S.sim && !S.sealed ? 'אוטמים הכל' : 'בדרך למלון';
     const eta = S.moved ? `מחר, ${L('10:00–12:00')}, בלי תוספת` : S.nobody ? 'הקבלה במלון סגורה כרגע' : S.late ? `הגעה משוערת <s>21:40</s> <b style="color:var(--ink)">22:25</b>` : `הגעה משוערת ${S.eta}`;
     const act = S.moved ? '<button class="btn o s" data-act="unmove">ביטול הדחייה</button>'
       : S.nobody ? notice('clock', `<bdi>ז׳ואאו</bdi> מחכה עוד <span class="num" id="cd">${left()}</span>`, 'לא תספיקי? השקיות חוזרות איתו ומגיעות מחר, בלי תוספת.', `<div class="two"><button class="btn s" data-act="down">אני יורדת</button><button class="btn o s" data-act="move">לדחות למחר</button></div>`)
-      : S.late && !S.okLate ? notice('alert', 'פקק ב־<bdi>5th Ave</bdi>', 'השקיות אצל השליח ואטומות. מאוחר מדי? אפשר לקבל אותן מחר, בלי תוספת.', `<div class="two"><button class="btn s" data-act="oklate">אני מחכה</button><button class="btn o s" data-act="move">לדחות למחר</button></div>`) : '';
-    return `${mapTrack(many, act)}<div class="over tr" style="max-height:${act ? 66 : 62}%"><div class="stack"><h1 class="h1">${t}</h1><p class="sub">${eta}</p></div>
-    <ol class="steps"><li class="y">נאסף</li><li class="y">נאטם</li><li class="${S.nobody ? 'y' : 'n'}">בדרך</li><li class="${S.nobody && !S.moved ? 'n' : ''}">נמסר</li></ol>${act}
-    <div><div class="between"><b class="sm" style="font-size:15px">${w.length ? `נאספו ${got} מתוך ${n}` : 'כל השקיות נאספו'}</b>${many ? `<button class="link" style="padding:0 2px;font-weight:700" data-act="photos:הכל">הכל</button>` : ''}</div>
+      : S.late && !S.okLate ? notice('alert', 'פקק ב־<bdi>10th Ave</bdi>', 'השקיות אצל השליח ואטומות. מאוחר מדי? אפשר לקבל אותן מחר, בלי תוספת.', `<div class="two"><button class="btn s" data-act="oklate">אני מחכה</button><button class="btn o s" data-act="move">לדחות למחר</button></div>`) : '';
+    const st = S.arrived || (S.nobody && !S.moved) ? 'yyyn' : road ? 'yyn-' : w.length ? 'n---' : 'yn--';
+    return `${mapTrack(many)}<div class="over tr" style="max-height:${act ? 62 : 52}%"><div class="between"><div class="stack"><h1 class="h1">${t}</h1><p class="sub">${eta}<span id="clk">${clk()}</span></p></div><div class="cnt" role="img" aria-label="נאספו ${got} מתוך ${n}"><b dir="ltr">${got}/${n}</b><span>נאספו</span></div></div>
+    <ol class="steps">${['נאסף', 'נאטם', 'בדרך', 'נמסר'].map((x, i) => `<li class="${st[i] === '-' ? '' : st[i]}">${x}</li>`).join('')}</ol>${act}
+    <div><div class="between"><b class="sm" style="font-size:15px">${w.length ? `עוד ${bags(w.length)} בחנות` : 'כל השקיות נאספו'}</b>${many ? `<button class="link" style="padding:0 2px;font-weight:700" data-act="photos:הכל">הכל</button>` : ''}</div>
       <div class="${many ? 'row-x' : 'row-5'}">${order.map(tile).join('')}</div></div>
-    <div style="display:flex;gap:12px;align-items:center"><span class="av">${ic('user')}</span><span class="stack grow"><b class="sm" style="font-size:15px">ז׳ואאו · שליח מזוהה</b><span class="sub sm">קוד מסירה: ${L(CODE)}</span></span><button class="round w" data-act="call" aria-label="שיחה לז׳ואאו">${ic('phone')}</button></div>
+    <div style="display:flex;gap:12px;align-items:center"><span class="av">${ic('user')}</span><span class="stack grow"><b class="sm" style="font-size:15px">ז׳ואאו · שליח מזוהה</b><span class="sub sm">קוד מסירה: ${L(CODE)}</span></span><button class="round w" data-go="call" aria-label="שיחה לז׳ואאו">${ic('phone')}</button></div>
     <button class="btn o s" data-go="sum">${ic('receipt')}צפייה בקבלה</button></div>`;
   },
+
+  call: () => { const d = PHONE.replace(/[^\d]/g, ''), o = (i, t, s, h, x = '') => `<a class="item" href="${h}" ${x}>${ic(i, 24)}<span class="stack grow"><b>${t}</b><span class="sub sm">${s}</span></span><span class="sub">${ic('chevL')}</span></a>`;
+    return `<div class="body"><div class="between"><div class="stack"><h1 class="h2">איך לדבר עם ז׳ואאו?</h1><p class="sub num">${L(PHONE)}</p></div>${roundX}</div>
+    <div class="card list">${o('phone', 'טלפון', 'שיחה רגילה', `tel:+${d}`)}${o('chat', L('WhatsApp'), 'הודעה או שיחה', `https://wa.me/${d}`, 'target="_blank" rel="noopener"')}${o('camera', L('FaceTime'), 'שיחת וידאו, באייפון ובמק', `facetime:+${d}`)}</div></div>`; },
+
+  remove: id => { const b = find(id);
+    return `<div class="body"><div class="between"><h1 class="h1">להסיר את <bdi>${b.s}</bdi> מהמשלוח?</h1>${roundX}</div>
+    <div class="notice"><h3>${ic('alert')}<span class="grow">השקית לא תגיע למלון</span></h3><p class="sub">היא תישאר ב־<bdi>${b.s}</bdi>, ותצטרכי לחזור לחנות ולאסוף אותה בעצמך עד הסגירה.</p>
+      <div class="between"><span>${things(count(b))}</span><b class="num">${nis(total(b))}</b></div></div>
+    <button class="btn" data-act="back">להשאיר במשלוח</button>
+    <div class="slide cut" data-act2="removed:${id}"><span>החליקי כדי להסיר</span><button role="slider" aria-label="הסרה מהמשלוח. חץ ימינה כדי להחליק" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">${ic('x', 24)}</button></div></div>`; },
+
+  wallet: step => { const c = S.card, dot = c.num.padEnd(16, '•').replace(/(.{4})(?=.)/g, '$1 ');
+    const art = `<div class="cc dark" dir="ltr"><span>Credit</span><b id="cc-n">${dot}</b><span class="between"><span>DANA COHEN</span><span id="cc-e">${c.exp || '••/••'}</span></span></div>`;
+    const top = (b, t, s) => `<div class="between">${b}<span class="sub sm b">${L('Apple Pay')}</span><span style="width:44px"></span></div><div><h1 class="h1 c">${t}</h1><p class="sub c" style="margin-top:6px">${s}</p></div>`;
+    const prev = k => `<button class="round" data-act="wstep:${k}" aria-label="חזרה">${ic('back', 24)}</button>`, f = (k, l, ph, v) => `<label class="wf"><span>${l}</span><input data-fake="${k}" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="${ph}" value="${v}"></label>`;
+    const fill = `<p class="fake">הדגמה: כל הקשה מקלידה כרטיס לדוגמה. לא נשמרים פרטים אמיתיים.<button data-act="wfill:${step}">מילוי אוטומטי</button></p>`;
+    if (step === 'number') return `<form class="body" data-form="wallet">${top(prev('scan'), 'פרטי הכרטיס', 'בדקי שהמספר תואם לכרטיס שלך.')}${art}<div class="card list"><div class="wf"><span>שם</span><b dir="ltr">Dana Cohen</b></div>${f('num', 'מספר', '0000 0000 0000 0000', fmt4(c.num))}</div><button class="btn" id="wnext" ${c.num.length < 16 ? 'disabled' : ''}>הבא</button>${fill}</form>`;
+    if (step === 'expiry') return `<form class="body" data-form="wallet">${top(prev('number'), 'תוקף וקוד אבטחה', 'שלוש הספרות בגב הכרטיס.')}${art}<div class="card list">${f('exp', 'תוקף', 'MM/YY', c.exp)}${f('cvv', 'קוד אבטחה', 'CVV', c.cvv)}</div><button class="btn" id="wnext" ${wok('expiry') ? '' : 'disabled'}>הבא</button>${fill}</form>`;
+    if (step === 'ready') return `<div class="body">${top('<span style="width:44px"></span>', S.wallet ? 'הכרטיס מוכן' : 'מוסיפים את הכרטיס', S.wallet ? 'מעכשיו משלמים בלחיצה כפולה ומבט.' : 'מאמתים מול הבנק. זה לוקח כמה שניות.')}${art}<div class="c wst" role="status">${S.wallet ? `<i>${ic('check', 40)}</i>` : '<i class="spin"></i>'}</div></div>${S.wallet ? '<div class="foot"><button class="btn" data-act="wdone">סיום</button></div>' : ''}`;
+    return `<div class="body">${top(roundX, 'הוספת כרטיס', 'מקמי את הכרטיס בתוך המסגרת.')}<div class="cam ${S.seen ? 'seen' : ''}"><div class="cc"><span></span><b></b><span></span></div></div><p class="c b" role="status">${S.seen ? 'הכרטיס זוהה' : 'מחפשים כרטיס'}</p></div><div class="foot"><button class="btn o" data-act="wstep:number">הזנת פרטי הכרטיס ידנית</button></div>`; },
 
   photos: () => { const areas = ['הכל', ...new Set(S.bags.map(b => b.area))], a = S.bags.filter(b => S.area === 'הכל' || b.area === S.area), w = a.filter(isWait), g = a.filter(b => !isWait(b));
     return `<div class="body"><div class="between"><h1 class="h2">תמונות מהאיסוף</h1>${roundX}</div>
@@ -249,21 +279,21 @@ const SCREENS = {
     <button class="btn o s" data-go="receipt/${b.id}">${ic('receipt')}לקבלה מהחנות</button></div>`; },
 
   done: () => { const n = S.bags.length, m = S.missing && find(S.missing);
-    return `<div class="map" style="min-height:150px;flex:0 1 230px"><div class="in"><span class="pin L" style="left:50%;top:55%">${ic('hotel')}</span></div></div>
-    <div class="over tr" style="flex:1 1 auto;min-height:0"><div><h1 class="h1" style="display:flex;gap:12px;align-items:center"><span class="round k">${ic(m ? 'bags' : 'check', 24)}</span>${m ? `הגיעו ${n - 1} מתוך ${n}` : 'נמסר'}</h1><p class="sub" style="margin-top:6px">21:38 · ${S.desk ? 'בקבלה של המלון' : 'נמסר לידיים'}${m ? '' : ` · ${bags(n)}`}</p></div>
+    return `<div class="map" style="min-height:150px;flex:0 1 230px"><div class="in">${geo('city', NODES[inn()], `<span class="pin L" style="${at('city', NODES[inn()])}">${ic('hotel')}</span>`, 'near')}</div></div>
+    <div class="over tr" style="flex:1 1 auto;min-height:0"><div><h1 class="h1" style="display:flex;gap:12px;align-items:center"><span class="round k">${ic(m ? 'bags' : 'check', 24)}</span>${m ? `הגיעו ${n - 1} מתוך ${n}` : 'נמסר'}</h1><p class="sub" style="margin-top:6px">${S.late ? '22:24' : '21:38'} · ${S.desk ? 'בקבלה של המלון' : 'נמסר לידיים'}${m ? '' : ` · ${bags(n)}`}</p></div>
     ${m ? notice('bag', `השקית מ־<bdi>${m.s}</bdi> תגיע מחר ב־10:00`, 'החנות נסגרה לפני שהשליח הגיע. השקית שמורה שם, אטומה, והמשלוח שלה בלי תוספת.') : ''}
-    <div class="col"><div class="photo" style="height:${m ? 120 : 180}px" role="img" aria-label="צילום המסירה"></div><p class="sub sm c">צילום במסירה · 21:38</p></div>
+    <div class="col"><div class="photo" style="height:${m ? 120 : 180}px" role="img" aria-label="צילום המסירה"></div><p class="sub sm c">צילום במסירה · ${S.late ? '22:24' : '21:38'}</p></div>
     <button class="btn" data-act="thanks">${m ? 'בסדר, נתראה מחר' : 'הכל הגיע, תודה'}</button>
     <div class="c"><p class="sub" style="display:flex;justify-content:center;gap:8px">${ic('alert', 20)}${m ? 'זה לא מסתדר לך?' : 'חסר משהו או נפגע?'}</p><button class="link" data-go="chat">${m ? 'לדבר איתנו' : 'דיווח על בעיה'}</button></div>
     <button class="btn o s" data-go="sum">${ic('receipt')}צפייה בקבלה</button></div>`; },
 
   profile: () => `<div class="body"><div class="between">${'<span></span>'}${roundX}</div><div style="display:flex;gap:14px;align-items:center"><span class="av" style="width:72px;height:72px;font-size:26px">ד</span><div><h1 class="h1">דנה כהן</h1><p class="sub">3 טיולים · 14 שקיות שלא סחבת</p></div></div>
-    <div class="col"><h2 class="lbl">מלונות מועדפים</h2><div class="card list">${HOTELS.map((h, i) => row(i ? 'star' : 'hotel', L(h.n), h.s, i === S.hotel ? '<span class="sub sm">פעיל</span>' : '', `data-act="sethotel:${i}"`)).join('')}${row('plus', 'הוספת מלון', '', null, 'data-act="nope"')}</div></div>
+    <div class="col"><h2 class="lbl">מלונות מועדפים</h2><div class="card list">${HOTELS.map((h, i) => i === LOC && S.loc !== true ? '' : row(i === LOC ? 'pin' : i ? 'star' : 'hotel', L(h.n), h.s, i === S.hotel ? '<span class="sub sm">פעיל</span>' : '', `data-act="sethotel:${i}"`)).join('')}${row('plus', 'הוספת מלון', '', null, 'data-act="nope"')}</div></div>
     <div class="col"><h2 class="lbl">משלוח משותף</h2><div class="card list">${row('users', S.friends.length ? `${ME}, ${S.friends[0]}${S.friends.length > 1 ? ` ועוד ${S.friends.length - 1}` : ''}` : 'רק את, בינתיים', S.friends.length ? (S.split === 'bags' ? 'חלוקה לפי כמות שקיות' : 'חלוקה שווה') : 'אפשר להזמין חברות', null, 'data-go="shared"')}</div></div>
     <div class="col"><h2 class="lbl">אמצעי תשלום</h2><div class="card list">${row('card', 'Apple Pay', S.pay === 'apple' ? 'ראשי' : '', '', 'data-act="usepay:apple"')}${row('card', 'כרטיס אשראי', `מסתיים ב־4411${S.pay === 'card' ? ' · ראשי' : ''}`, '', 'data-act="usepay:card"')}</div></div>
     <div class="col"><h2 class="lbl">התראות</h2>${togList()}</div>
     <div class="col"><h2 class="lbl">עזרה</h2><div class="card list">${row('help', 'איך זה עובד', '3 צעדים קצרים', null, 'data-go="hello1"')}${row('chat', 'צ׳אט תמיכה', 'בוט + נציג אנושי', null, 'data-go="chat"')}</div></div>
-    <button class="btn o s" data-act="nope">${ic('out')}התנתקות</button></div>`,
+    <button class="btn o s" data-act="nope">${ic('out')}התנתקות</button><button class="link demo-l" data-act="panel">להדגמה: מצבי קצה</button></div>`,
 
   shared: () => `<div class="body">${roundBack()}<div><h1 class="h1">משלוח משותף</h1><p class="sub">משלוח אחד, כל אחת משלמת על החלק שלה.</p></div>
     <div class="list">${people().map(p => `<div class="item" style="padding:10px 0"><span class="av">${p[0]}</span><span class="stack grow"><b>${p}${p === ME ? ' (את)' : ''}</b><span class="sub sm">${bags(of(p).length)}</span></span><b class="num">${nis(share(p))}</b></div>`).join('')}</div>
@@ -284,29 +314,87 @@ function cartList(big) {
   return ['ערב', 'צהריים', 'בוקר'].map(g => { const x = a.filter(b => cardOf(b) === g); return x.length ? `<h2 class="lbl between" style="margin-top:8px"><span>${g} · ${x.length}</span><span class="num">${nis(sumAll(x))}</span></h2>${x.map(bagRow).join('')}` : ''; }).join('');
 }
 
-function mapTrack(many, tight) {
-  const hotel = [80, 90], truck = [62, 66];
-  const at = S.nobody ? [71, 78] : truck;
-  let pins, solid, dash = [];
-  if (many) {
-    const ar = { SoHo: [16, 82], '5th Ave': [38, 42], Midtown: [82, 34] };
-    pins = Object.entries(ar).map(([k, [x, y]]) => { const a = S.bags.filter(b => b.area === k), w = a.filter(isWait).length; if (!a.length) return ''; if (w) dash.push([x, y]);
-      return `<button class="pin cl ${w ? 'w' : ''}" style="left:${x}%;top:${y}%" data-act="photos:${k}" aria-label="${k}: נאספו ${a.length - w} מתוך ${a.length}">${w ? `<small dir="ltr">${a.length - w}/${a.length}</small>` : a.length}</button>`; }).join('');
-    solid = [ar.SoHo, ar['5th Ave'], at, hotel];
-  } else {
-    const spots = [[43, 52], [27, 78], [18, 36], [80, 40], [46, 94]];
-    const g = S.bags.map((b, i) => [b, spots[i]]);
-    pins = g.map(([b, [x, y]]) => `<button class="pin ${isWait(b) ? 'w' : ''}" style="left:${x}%;top:${y}%" data-go="photo/${b.id}" aria-label="${esc(b.s)}, ${isWait(b) ? 'עוד בחנות' : 'נאסף'}">${ic(isWait(b) ? 'bag' : 'check', 18)}</button>`).join('');
-    const pos = Object.fromEntries(g.map(([b, p]) => [b.id, p]));
-    solid = [...['zara', 'levis', 'uniqlo', 'mango', 'sephora', ...S.bags.map(b => b.id)].filter((x, i, a) => a.indexOf(x) === i && pos[x] && !S.wait.includes(x)).map(x => pos[x]), at, hotel];
-    dash = g.filter(([b]) => isWait(b)).map(([, p]) => p);
-  }
-  const ln = (p, d) => `<polyline points="${p.map(x => x.join()).join(' ')}" fill="none" stroke="#1c1c1c" stroke-width="3.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" ${d ? 'stroke-dasharray="5 6"' : ''}/>`;
-  return `<div class="map"${tight ? ' style="min-height:236px"' : ''}><div class="in"><svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ln(solid)}${dash.map(p => ln([at, p], 1)).join('')}</svg>
-    <div class="legend"><span><i></i>נאסף</span>${S.wait.length ? '<span><i class="d"></i>עוד בחנות</span>' : ''}</div>${pins}
-    <span class="pin L" style="left:${at[0]}%;top:${at[1]}%">${ic('truck')}</span><span class="pin L" style="left:${hotel[0]}%;top:${hotel[1]}%">${ic('hotel')}</span></div>
-    ${S.moved ? '' : `<span style="position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 46px)">${demo('tick', S.wait.length ? 'הדגמה: נאסף הכל' : 'הדגמה: נמסר')}</span>`}</div>`;
+// ---------- מפה ----------
+const xy = (m, [a, o]) => { const b = MAPS[m]; return [(o - b.w) / (b.e - b.w) * 100, (b.n - a) / (b.n - b.s) * 100]; };
+const at = (m, p) => { const [x, y] = xy(m, p); return `left:${x.toFixed(2)}%;top:${y.toFixed(2)}%`; };
+const LABELS = {
+  mid: [['Times Square', 40.7583, -73.9862], ['Bryant Park', 40.7537, -73.9836], ['Central Park', 40.7672, -73.9760], ['Hudson River', 40.7625, -74.0035, -61], ['Grand Central', 40.7524, -73.9768], ['5th Ave', 40.7478, -73.9851, -61], ['8th Ave', 40.7625, -73.9851, -61]],
+  city: [['Central Park', 40.7705, -73.9735], ['Hudson River', 40.7440, -74.0165, -82], ['East River', 40.7365, -73.9685, 78], ['SoHo', 40.7205, -74.0020], ['Chelsea', 40.7455, -74.0020], ['Brooklyn', 40.7150, -73.9560]],
+};
+const geo = (m, focus, inner, cls = '') => { const [x, y] = xy(m, focus); return `<div class="geo ${m} ${cls}" dir="ltr" style="--x:${-x}%;--y:${-y}%;aspect-ratio:${MAPS[m].r}"><img src="assets/map-${m === 'mid' ? 'midtown' : 'manhattan'}.svg" alt="" draggable="false">${LABELS[m].map(([t, a, o, r = 0]) => `<span class="ml" style="${at(m, [a, o])};rotate:${r}deg">${t}</span>`).join('')}${inner}</div><small class="osm" dir="ltr">© OpenStreetMap</small>`; };
+const mid = s => [(YOU[0] + s.at[0]) / 2, (YOU[1] + s.at[1]) / 2];
+const dist = s => s.d < 950 ? `${Math.round(s.d / 10) * 10} מ׳` : `${(s.d / 1000).toFixed(1)} ק״מ`;
+const walk = s => Math.max(1, Math.round(s.d * 1.3 / 80));
+const navUrl = s => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.n} ${s.at}`)}`;
+function pickShop(i, scroll) { // בלי רינדור מחדש, כדי שההחלקה והמפה יזוזו חלק
+  const g = $('.map .geo', app), c = $('.car', app); if (!g) return;
+  S.shop = i; const s = SHOPS[i], [x, y] = xy('mid', mid(s));
+  Object.entries({ '--x': -x + '%', '--y': -y + '%', '--dx': '0px', '--dy': '0px' }).forEach(([k, v]) => g.style.setProperty(k, v));
+  $$('.pin', g).forEach((e, k) => { e.classList.toggle('L', k === i); e.classList.toggle('p', k !== i); });
+  $$('button', c).forEach((e, k) => { e.classList.toggle('k', k === i); e.setAttribute('aria-pressed', k === i); });
+  $('#nav').href = navUrl(s); $('#nav bdi').textContent = s.n;
+  if (scroll) { const e = c.children[i], a = e.getBoundingClientRect(), b = c.getBoundingClientRect(); c.scrollBy({ left: a.left + a.width / 2 - b.left - b.width / 2, behavior: 'smooth' }); }
 }
+const inWay = () => { const b = $('.car', app).getBoundingClientRect(), m = b.left + b.width / 2; let k = 0, d = 1e9; [...$('.car', app).children].forEach((e, i) => { const r = e.getBoundingClientRect(), z = Math.abs(r.left + r.width / 2 - m); if (z < d) { d = z; k = i; } }); return k; };
+
+// ---------- נסיעת השליח ----------
+const ORDER = ['levis', 'Midtown', 'SoHo', 'uniqlo', 'sephora', '5th Ave', 'zara', 'mango'];
+const nodeOf = b => S.bags.length > 5 || !NODES[b.id] ? b.area : b.id;
+const inn = () => 'hotel' + (S.hotel === ABROAD ? 0 : S.hotel);
+const stops = f => ORDER.filter(k => S.bags.some(b => nodeOf(b) === k && f(b)));
+const leg = (a, b) => { const r = ROUTES[a + '|' + b], q = r || ROUTES[b + '|' + a] || [], p = []; for (let i = 0; i < q.length; i += 2) p.push([q[i], q[i + 1]]); return r ? p : p.reverse(); };
+const len = p => p.slice(1).reduce((t, [x, y], i) => t + Math.hypot((x - p[i][0]) * MAPS.city.r, y - p[i][1]), 0);
+function cutAt(p, f) { // מחלק מסלול לשניים בנקודה f (בין 0 ל-1)
+  let d = len(p) * f;
+  for (let i = 1; i < p.length; i++) { const l = len([p[i - 1], p[i]]); if (d <= l) { const k = l ? d / l : 0, m = p[i].map((v, j) => p[i - 1][j] + (v - p[i - 1][j]) * k); return [[...p.slice(0, i), m], [m, ...p.slice(i)]]; } d -= l; }
+  return [p, p.slice(-1)];
+}
+function way() {
+  S.trail ||= S.sim ? ['van'] : [...(S.nobody ? stops(() => true) : stops(b => !isWait(b)).filter(k => !stops(isWait).includes(k))), S.nobody ? inn() : 'van'];
+  const T = S.trail, chain = k => k.slice(1).flatMap((x, i) => leg(k[i], x));
+  let done = chain(T), rest = [], here = T.at(-1), pos = xy('city', NODES[here]);
+  if (S.leg) { const [a, b] = cutAt(leg(here, S.leg.to), S.leg.p); done = [...done, ...a]; rest = b; pos = b[0]; here = S.leg.to; }
+  return { done, ahead: [...rest, ...chain([here, ...stops(isWait).filter(k => k !== here), ...(here === inn() ? [] : [inn()])])], pos };
+}
+const pts = p => p.map(q => q.map(v => v.toFixed(2)).join()).join(' ');
+const clkNow = () => { const w = way(), a = len(w.done), b = len(w.ahead); return Math.round(S.c0 + (S.c1 - S.c0) * a / (a + b || 1)); };
+const hhmm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const clk = () => S.sim ? ` · עכשיו ${hhmm(clkNow())}` : '';
+function paint() {
+  const w = way(); $('#w1').setAttribute('points', pts(w.done)); $('#w2').setAttribute('points', pts(w.ahead));
+  Object.assign($('#truck').style, { left: w.pos[0] + '%', top: w.pos[1] + '%' }); $('#clk').textContent = clk();
+}
+function mapTrack(many) {
+  const w = way(), ln = (id, p, d) => `<polyline id="${id}" points="${pts(p)}" fill="none" stroke="#1c1c1c" stroke-width="${d ? 3 : 4.5}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" ${d ? 'stroke-dasharray="2 7"' : ''}/>`;
+  const pins = many ? stops(() => true).map(k => { const a = S.bags.filter(b => b.area === k), g = a.filter(b => !isWait(b)).length; return `<button class="pin cl ${g < a.length ? 'w' : ''}" style="${at('city', NODES[k])}" data-act="photos:${k}" aria-label="${k}: נאספו ${g} מתוך ${a.length}"><small>${g}/${a.length}</small></button>`; }).join('')
+    : S.bags.map(b => `<button class="pin ${isWait(b) ? 'w' : ''}" style="${at('city', NODES[nodeOf(b)])}" data-go="photo/${b.id}" aria-label="${esc(b.s)}, ${isWait(b) ? 'עוד בחנות' : 'נאסף'}">${ic(isWait(b) ? 'bag' : 'check', 18)}</button>`).join('');
+  const d = S.moved ? '' : S.nobody ? demo('tick', 'הדגמה: נמסר') : S.sim ? demo('tick', 'הדגמה: לדלג') : demo('run', 'הדגמה: להריץ');
+  return `<div class="map"><div class="in">${geo('city', [40.7430, -73.9895], `<svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${ln('w2', w.ahead, 1)}${ln('w1', w.done)}</svg>${pins}<span class="pin L ho" style="${at('city', NODES[inn()])}">${ic('hotel')}</span><span class="pin L tr-k ${S.nobody || S.arrived ? 'side' : ''}" id="truck" style="left:${w.pos[0]}%;top:${w.pos[1]}%">${ic('truck')}</span>`)}</div>
+    <div class="legend"><span><i></i>נאסף</span>${S.wait.length ? '<span><i class="d"></i>עוד בחנות</span>' : ''}</div><span style="position:absolute;right:14px;top:calc(var(--top) + 2px)">${d}</span></div>`;
+}
+// מריץ את המשלוח מהר. המצב נשמר ב-S, ולכן אפשר לפתוח תמונה באמצע ולחזור לאותה נקודה.
+let simId = 0;
+async function sim() {
+  const me = ++simId, on = () => me === simId && route()[1] === 'track', nap = ms => new Promise(r => later(r, ms)), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (S.c0 == null) { S.c0 = S.wait.length < S.bags.length ? 1250 : 1210; S.c1 = S.late ? 1344 : 1298; }
+  S.picked ||= {}; render(); await nap(S.leg ? 200 : 900);
+  while (on()) {
+    const here = S.trail.at(-1), b = !S.leg && S.bags.find(b => isWait(b) && nodeOf(b) === here);
+    if (b) { S.wait = S.wait.filter(x => x !== b.id); S.picked[b.id] = hhmm(clkNow()); render(); await nap(S.bags.length > 5 ? 150 : 500); continue; }
+    if (here === inn() && !S.leg) { S.arrived = true; render(); await nap(1700); if (on()) go('done'); return; }
+    const to = S.leg?.to || stops(isWait)[0] || inn();
+    if (to === inn() && !S.sealed) { render(); await nap(700); S.sealed = true; render(); }
+    S.leg ||= { to, p: 0 };
+    const ms = calm ? 1 : Math.min(2200, Math.max(800, len(leg(here, to)) * 58)), p0 = S.leg.p;
+    await new Promise(r => { let t0; const f = t => { if (!on()) return; t0 ??= t; const k = Math.min(1, p0 + (t - t0) / ms); S.leg.p = k < .5 ? 2 * k * k : 1 - 2 * (1 - k) ** 2; if (k === 1) { S.trail.push(to); S.leg = null; } paint(); k < 1 ? requestAnimationFrame(f) : r(); }; requestAnimationFrame(f); });
+  }
+}
+// פרטי כרטיס: תמיד כרטיס לדוגמה, לא משנה מה מקלידים. ככה אף אחד לא מזין כאן כרטיס אמיתי.
+const FAKE = { num: '4242424242424411', exp: '0829', cvv: '123' };
+const fmt4 = s => s.replace(/(.{4})(?=.)/g, '$1 '), fmtE = s => s.length > 2 ? s.slice(0, 2) + '/' + s.slice(2) : s;
+const wok = s => s === 'number' ? S.card.num.length === 16 : S.card.exp.length === 5 && S.card.cvv.length === 3;
+function typeFake(e) { const k = e.dataset.fake, v = FAKE[k].slice(0, e.value.replace(/[\s/]/g, '').length); S.card[k] = k === 'exp' ? fmtE(v) : v; e.value = k === 'num' ? fmt4(v) : S.card[k]; $('#cc-n').textContent = fmt4(S.card.num.padEnd(16, '•')); $('#cc-e').textContent = S.card.exp || '••/••'; $('#wnext').disabled = !wok(route()[2]); }
+
 const left = () => { const s = Math.max(0, Math.round((S.until - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 // ---------- אחרי הצגה ----------
@@ -325,11 +413,13 @@ const AFTER = {
     later(() => { S.just = null; render(); }, 2800);
   },
   code() { if (!S.noscan && !S.offline) later(() => { S.noscan = true; render(); }, 10000); },
-  track() { if (S.nobody && !S.moved) { const t = () => { const e = $('#cd'); if (e) { e.textContent = left(); later(t, 1000); } }; later(t, 1000); } },
+  map() { const c = $('.car', app); pickShop(S.shop); c.children[S.shop].scrollIntoView({ inline: 'center', block: 'nearest' }); let q; c.onscroll = () => { cancelAnimationFrame(q); q = requestAnimationFrame(() => { const k = inWay(); if (k !== S.shop) pickShop(k); }); }; panMap($('.map', app)); },
+  wallet(step) { if (step === 'ready' && !S.wallet) later(() => { S.wallet = true; render(); }, 1900); if (step !== 'number' && step !== 'expiry' && step !== 'ready') { S.seen = false; later(() => { S.seen = true; S.card.num = FAKE.num; render(); later(() => ACT.wstep('number'), 800); }, 2600); } },
+  track() { if (S.sim) sim(); if (S.nobody && !S.moved) { const t = () => { const e = $('#cd'); if (e) { e.textContent = left(); later(t, 1000); } }; later(t, 1000); } },
 };
 
 function addBag() {
-  const b = { ...[...MAIN, ...EXTRA].find(x => !find(x.id)) };
+  const b = { ...[...MAIN, ...EXTRA].find(x => !find(x.id) && !S.self.some(y => y.id === x.id)) };
   if (!b.id) return null;
   const last = S.bags.at(-1)?.t || '11:30';
   if (b.t <= last) { const m = +last.slice(0, 2) * 60 + +last.slice(3) + 6; b.t = m > 1195 ? '19:55' : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }
@@ -354,16 +444,21 @@ const bottom = () => { const b = $('.scr .body', app); b.scrollTop = b.scrollHei
 // ---------- פעולות ----------
 const ACT = {
   back: () => back(), today: () => go('day'),
-  panel: () => { const o = $('#panel').classList.toggle('open'); $('#phone').inert = o; (o ? $('#panel-x') : $('#whatif')).focus(); },
+  panel: () => { const o = $('#panel').classList.toggle('open'); $('#phone').inert = o; if (o) $('#panel-x').focus(); },
   start: () => { if (!S.open) { S.open = true; S.bags = []; } go('day'); },
-  hotel: () => { S.hotel ^= 1; render(); }, sethotel: i => { S.hotel = +i; render(); toast('המלון הפעיל עודכן'); },
-  setpay: p => { S.pay = p; go('hello3'); }, usepay: p => { S.pay = p; render(); },
-  tog: k => { S.tog[k] = !S.tog[k]; render(); }, desk: () => { S.desk = !S.desk; render(); }, slot: i => { S.slot = +i; render(); },
+  pickhotel: () => { S.pick = true; render(); },
+  hotel: i => { S.hotel = +i; if (+i === LOC && S.loc !== true) { S.loc = 'busy'; later(() => { S.loc = true; S.pick = false; render(); }, 1100); } else { if (S.loc === 'busy') S.loc = false; S.pick = false; } render(); },
+  sethotel: i => { S.hotel = +i; render(); toast('המלון הפעיל עודכן'); },
+  setpay: p => { S.pay = p; if (p === 'apple' && !S.wallet) return ACT.setup('hello3'); go('hello3'); }, usepay: p => { S.pay = p; if (p === 'apple' && !S.wallet) return ACT.setup(); render(); },
+  setup: next => { S.wnext = next; go('wallet/scan'); }, wstep: k => go('wallet/' + k, true), wdone: () => S.wnext ? go(S.wnext, true) : back(),
+  wfill: k => { if (k === 'number') S.card.num = FAKE.num; else { S.card.exp = fmtE(FAKE.exp); S.card.cvv = FAKE.cvv; } render(); },
+  tog: (k, e) => e.setAttribute('aria-checked', S.tog[k] = !S.tog[k]), desk: (_, e) => { e.setAttribute('aria-checked', S.desk = !S.desk); later(render, 300); }, slot: i => { S.slot = +i; render(); },
   unnote: () => { S.notice = null; render(); }, full: id => { S.full = S.full === id ? null : id; render(); },
   filter: p => { S.filter = p; render(); }, split: k => { S.split = k; render(); }, area: a => { S.area = a; render(); $('.sheet .body').scrollTop = 0; },
-  photos: a => { S.area = a; go('photos'); }, ph: id => go('photo/' + id, true), shop: i => { S.shop = +i; render(); },
+  photos: a => { S.area = a; go('photos'); }, ph: id => go('photo/' + id, true), shop: i => pickShop(+i, true), toshop: i => { S.shop = +i; go('map'); },
   bright: () => { S.bright = !S.bright; render(); },
-  remove: id => { const i = S.bags.findIndex(b => b.id === id), b = S.bags[i]; S.bags.splice(i, 1); back('cart'); toast(`<bdi>${b.s}</bdi> הוסרה מהמשלוח`, () => { S.bags.splice(i, 0, b); render(); }); },
+  removed: id => { const b = find(id); S.bags = S.bags.filter(x => x !== b); S.self.push(b); go('cart', true); toast(`<bdi>${b.s}</bdi> עברה לאיסוף עצמי`, () => ACT.restore(id)); },
+  restore: id => { const b = S.self.find(x => x.id === id); if (!b) return; S.self = S.self.filter(x => x !== b); S.bags = sorted([...S.bags, b]); render(); },
   undo: () => { $('#toast').className = ''; toast.undo?.(); },
   scan: () => {
     if (S.ok) return;
@@ -375,38 +470,45 @@ const ACT = {
   online: () => { S.offline = false; let b; while (S.pending) { b = addBag() || b; S.pending--; } S.just = b; render(); AFTER.day(); },
   invite: () => { S.inviting = true; render(); later(() => { S.inviting = false; const f = ['מיכל', 'רוני', 'נועה', 'אלמוג', 'יולי'].find(x => !S.friends.includes(x)); if (f) S.friends.push(f); render(); toast(f ? `${f} הצטרפה ליום הקניות` : 'כל החברות כבר כאן'); }, 1600); },
   remind: () => { S.reminded = true; render(); },
-  pay: () => { S.failed = false; S.busy = true; render(); later(() => { S.busy = false; if (S.decline && S.pay === 'apple') { S.failed = true; render(); $('.sheet [role=alert]')?.scrollIntoView({ block: 'nearest' }); } else { ship(); go('track'); } }, 900); },
+  pay: () => { if (S.pay === 'apple' && !S.wallet) return ACT.setup(); S.failed = false; S.busy = true; render(); later(() => { S.busy = false; if (S.decline && S.pay === 'apple') { S.failed = true; render(); $('.sheet [role=alert]')?.scrollIntoView({ block: 'nearest' }); } else { S.wait = S.bags.map(b => b.id); ship(); S.sim = true; go('track'); } }, 900); },
   paycard: () => { S.pay = 'card'; ACT.pay(); },
   oklate: () => { S.okLate = true; render(); }, move: () => { S.moved = true; render(); }, unmove: () => { S.moved = false; render(); AFTER.track(); },
   down: () => { S.desk = false; toast('אמרנו לז׳ואאו שאת בדרך'); go('done'); },
-  tick: () => { if (S.wait.length) { S.wait = []; render(); } else go('done'); },
-  thanks: () => { const n = S.bags.length; reset('start'); S.done = true; toast(`${bags(n)}, ואף אחת לא סחבת`); go('home'); },
-  call: () => toast('הדגמה: כאן נפתחת שיחה לשליח'), nope: () => toast('עוד לא חלק מהפרוטוטייפ'),
+  tick: () => { S.wait = []; go('done'); }, run: () => { S.sim = true; S.okLate = true; sim(); },
+  thanks: () => { const n = S.bags.length; reset('start'); S.done = S.wallet = true; toast(`${bags(n)}, ואף אחת לא סחבת`); go('home'); },
+  nope: () => toast('עוד לא חלק מהפרוטוטייפ'),
   say, pic: () => say('#'), human: () => { S.chat.push(['b', 'מעבירה אותך לנציגה. זמן המתנה: בערך 2 דקות. השיחה הזו כבר אצלה.']); render(); bottom(); },
 };
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'), a = e.target.closest('[data-act]'), s = e.target.closest('[data-sc]');
   if (s) { $('#panel').classList.remove('open'); $('#phone').inert = false; $('#toast').className = ''; return jump(s.dataset.sc); }
   if (g) return go(g.dataset.go);
-  if (a) { const [k, ...v] = a.dataset.act.split(':'); ACT[k](v.join(':')); }
+  if (a) { const [k, ...v] = a.dataset.act.split(':'); ACT[k](v.join(':'), a); }
 });
 document.addEventListener('submit', e => {
   e.preventDefault();
-  if (e.target.dataset.form === 'chat') { const v = $('#msg').value.trim(); if (v) { say(v); $('#msg').focus(); } }
+  if (e.target.dataset.form === 'wallet') { const s = route()[2]; if (wok(s)) { document.activeElement?.blur(); ACT.wstep(s === 'number' ? 'expiry' : 'ready'); } }
+  else if (e.target.dataset.form === 'chat') { const v = $('#msg').value.trim(); if (v) { say(v); $('#msg').focus(); } }
   else { const v = $('#fcode').value.trim().toUpperCase(); if (v === CODE) S.joinErr = 'זה הקוד שלך. צריך את הקוד של החברה.'; else if (!/^[A-Z]{2}-?\d{4}$/.test(v)) S.joinErr = 'קוד בנוי משתי אותיות וארבע ספרות, למשל MK-3307.'; else { S.joinErr = ''; if (!S.friends.length) S.friends.push('מיכל'); toast('הצטרפת ליום של מיכל'); return back(); } render(); }
 });
-document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; $('#list').innerHTML = cartList(S.bags.length > TIER); sizes(); } });
+document.addEventListener('input', e => { if (e.target.dataset.fake) typeFake(e.target); if (e.target.id === 'q') { S.q = e.target.value; $('#list').innerHTML = cartList(S.bags.length > TIER); sizes(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#panel').classList.contains('open')) ACT.panel(); else if (SHEETS[route()[1]]) back(); } });
 
 function slider(el) {
   const k = $('button', el); if (k.disabled) return;
-  let x0 = null, x = 0; const max = () => el.clientWidth - k.offsetWidth - 6;
+  let x0 = null, x = 0; const fin = () => { const [f, v] = (el.dataset.act2 || '').split(':'); f ? ACT[f](v) : go('sum'); }, max = () => el.clientWidth - k.offsetWidth - 6;
   const set = v => { x = Math.max(0, Math.min(max(), v)); k.style.transform = `translateX(${x}px)`; $('span', el).style.opacity = 1 - x / max(); k.setAttribute('aria-valuenow', Math.round(100 * x / max())); };
-  const end = () => { if (x0 === null) return; x0 = null; if (x > max() * .85) { set(max()); navigator.vibrate?.(30); later(() => go('sum'), 120); } else { el.classList.add('back'); set(0); } };
+  const end = () => { if (x0 === null) return; x0 = null; if (x > max() * .85) { set(max()); navigator.vibrate?.(30); later(fin, 120); } else { el.classList.add('back'); set(0); } };
   k.onpointerdown = e => { el.classList.remove('back'); x0 = e.clientX; k.setPointerCapture(e.pointerId); };
   k.onpointermove = e => { if (x0 !== null) set(e.clientX - x0); };
   k.onpointerup = end; k.onpointercancel = end;
-  k.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); set(x + d * max() / 4); if (x >= max()) go('sum'); } };
+  k.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); set(x + d * max() / 4); if (x >= max()) fin(); } };
+}
+function panMap(el) { // גרירה קצרה של המפה, עד 130 פיקסלים לכל כיוון
+  const g = $('.geo', el), c = v => Math.max(-130, Math.min(130, v)); let s, ox = 0, oy = 0;
+  el.onpointerdown = e => { s = [e.clientX, e.clientY]; ox = parseFloat(g.style.getPropertyValue('--dx')) || 0; oy = parseFloat(g.style.getPropertyValue('--dy')) || 0; };
+  el.onpointermove = e => { if (!s) return; const x = e.clientX - s[0], y = e.clientY - s[1]; if (!el.classList.contains('on')) { if (Math.hypot(x, y) < 7) return; el.classList.add('on'); el.setPointerCapture(e.pointerId); } g.style.setProperty('--dx', c(ox + x) + 'px'); g.style.setProperty('--dy', c(oy + y) + 'px'); };
+  el.onpointerup = el.onpointercancel = () => { s = null; setTimeout(() => el.classList.remove('on')); };
 }
 function dragSheet(el) {
   const g = $('.grab', el); let y0 = null, y = 0;

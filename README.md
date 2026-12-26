@@ -7,6 +7,9 @@ HTML, CSS ו-JS בלי build. לפתיחה מקומית: `python3 -m http.server
 - קישור ישיר לכל מסך: `#/מצב/מסך`, למשל `#/track/track` או `#/long/receipt/target`.
 - `assets/qr.svg` מצביע על `https://shapidesign.github.io/ux-prototype/`. כתובת אחרת מחייבת QR חדש.
 
+- `geo.js`, `assets/map-*.svg`: רחובות, חנויות ומסלולי נסיעה אמיתיים. © [OpenStreetMap](https://www.openstreetmap.org/copyright), ברישיון ODbL. שעות הפתיחה הן להדגמה.
+- מסך Apple Pay הוא הדמיה: כל הקשה מקלידה כרטיס לדוגמה, ושום דבר לא נשמר או נשלח.
+
 ## כללים לכמויות
 
 | איפה | רגיל | הרבה |
