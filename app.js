@@ -24,7 +24,7 @@ function reset(id) {
   const s = scn.set;
   S = {
     friends: [], wait: ['sephora'], split: 'bags', filter: 'all', area: 'הכל', q: '', hotel: 0, slot: 0, desk: true, pay: 'apple', scans: 0,
-    card: { num: '', exp: '', cvv: '' }, other: '', stars: 0, why: [], note: '', tip: 0, tipx: '', self: [], wallet: scn.id !== 'start', tog: { day: true, near: true, close: true, ship: true }, chat: null, notice: null, just: null, shop: 0, ...s,
+    card: { num: FAKE.num, exp: '', cvv: '' }, other: '', stars: 0, why: [], note: '', tip: 0, tipx: '', self: [], wallet: scn.id !== 'start', tog: { day: true, near: true, close: true, ship: true }, chat: null, notice: null, just: null, shop: 0, ...s,
     bags: typeof s.bags === 'function' ? s.bags() : [], friends: (s.friends || []).slice(),
   };
   S.open = S.bags.length > 0 || ['day', 'code'].includes(scn.at);
@@ -72,6 +72,7 @@ function onRoute() {
   if (name === 'confirm' && !S.bags.length) return go('day', true);
   if (name === 'code' && S.closed) return go('day', true);
   if (['track', 'photos', 'photo', 'call', 'courier', 'done', 'rate'].includes(name) && !S.paid) { if (!S.bags.length) return go('day', true); ship(); }
+  if (name !== 'code' && S.bright) { S.bright = false; awake(false); }
   render(true); AFTER[name]?.(param);
 }
 
@@ -98,6 +99,7 @@ function render(fresh) {
   }
   lastName = name;
   $$('.slide', app).forEach(slider); $$('.sheet', app).forEach(dragSheet);
+  const w = $('i.glow', app); if (w) { w.replaceWith(GLOW); GLOW.play().catch(() => {}); }
   chrome(); sizes();
 }
 
@@ -202,9 +204,9 @@ const SCREENS = {
     <label class="b" for="fcode">יש לך קוד של חברה?</label><form style="display:flex;gap:10px" data-form="join"><input class="field" id="fcode" autocomplete="off" autocapitalize="characters" placeholder="למשל RN-3307"><button class="btn o s" style="width:auto;min-height:52px">הצטרפות</button></form>
     ${S.joinErr ? `<p role="alert" class="sm b" style="display:flex;gap:8px">${ic('alert', 20)}${S.joinErr}</p>` : ''}</div>`,
 
-  code: () => `<div style="display:flex;justify-content:space-between;padding:6px 24px 0;flex:none"><button class="round ${S.bright ? 'k' : 'on'} w" style="${S.bright ? 'background:var(--ink)' : ''}" data-act="bright" aria-pressed="${!!S.bright}" aria-label="בהירות מלאה">${ic('sun', 24)}</button>${roundX}</div>
+  code: () => `${S.bright ? '<i class="glow"></i>' : ''}<div style="display:flex;justify-content:space-between;padding:6px 24px 0;flex:none"><button class="round ${S.bright ? 'k' : 'on'} w" style="${S.bright ? 'background:var(--ink)' : ''}" data-act="bright" aria-pressed="${!!S.bright}" aria-label="בהירות מלאה">${ic('sun', 24)}</button>${roundX}</div>
     <div class="till ${S.noscan ? 'big' : ''}">${S.offline ? `<p class="box" style="display:flex;gap:12px;width:100%;padding:12px 16px">${ic('info')}<span>אין קליטה, והקוד עובד גם ככה.</span></p>` : ''}
-    <span class="sub">${S.noscan ? 'אפשר להקליד את הקוד בקופה' : 'הקוד שלך להיום'}</span>${BARS}<strong>${L(CODE)}</strong>
+    ${S.bright ? `<span class="sm b" role="status">${HDR ? 'בהירות מקסימלית' : 'המסך לא ייכבה. כדאי להגביר גם את הבהירות בטלפון.'}</span>` : ''}<span class="sub">${S.noscan ? 'אפשר להקליד את הקוד בקופה' : 'הקוד שלך להיום'}</span>${BARS}<strong>${L(CODE)}</strong>
     ${S.noscan ? `<p class="c sub">הסורק מתקשה? מעלים בהירות,<br>או מבקשים להקליד את האותיות והמספרים.</p>` : `<span class="wait">${S.offline ? 'אחרי הסריקה אפשר ללכת' : 'ממתין לסריקה'}</span>`}
     ${demo('scan', 'הדגמה: הקופאי ' + (S.noscan ? 'הקליד' : 'סרק'))}
     ${S.ok ? `<div class="ok" role="status"><i>${ic('check', 72)}</i><h2 class="h1">השקית נוספה</h2><p class="sub"><bdi>${S.ok.s}</bdi> · ${things(count(S.ok))} · ${nis(total(S.ok))}</p></div>` : ''}</div>
@@ -273,11 +275,10 @@ const SCREENS = {
     const art = `<div class="cc dark" dir="ltr"><span>Credit</span><b id="cc-n">${dot}</b><span class="between"><span>DANA COHEN</span><span id="cc-e">${c.exp || '••/••'}</span></span></div>`;
     const top = (b, t, s) => `<div class="between">${b}<span class="sub sm b">${L('Apple Pay')}</span><span style="width:44px"></span></div><div><h1 class="h1 c">${t}</h1><p class="sub c" style="margin-top:6px">${s}</p></div>`;
     const prev = k => `<button class="round" data-act="wstep:${k}" aria-label="חזרה">${ic('back', 24)}</button>`, f = (k, l, ph, v) => `<label class="wf"><span>${l}</span><input data-fake="${k}" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="${ph}" value="${v}"></label>`;
-    const fill = `<p class="fake">הדגמה: כל הקשה מקלידה כרטיס לדוגמה. לא נשמרים פרטים אמיתיים.<button data-act="wfill:${step}">מילוי אוטומטי</button></p>`;
-    if (step === 'number') return `<form class="body" data-form="wallet">${top(prev('scan'), 'פרטי הכרטיס', 'בדקי שהמספר תואם לכרטיס שלך.')}${art}<div class="card list"><div class="wf"><span>שם</span><b dir="ltr">Dana Cohen</b></div>${f('num', 'מספר', '0000 0000 0000 0000', fmt4(c.num))}</div><button class="btn" id="wnext" ${c.num.length < 16 ? 'disabled' : ''}>הבא</button>${fill}</form>`;
+    const fill = `<p class="fake">הדגמה: כרטיס לדוגמה שמולא מראש. לא נשמרים פרטים אמיתיים.</p>`;
     if (step === 'expiry') return `<form class="body" data-form="wallet">${top(prev('number'), 'תוקף וקוד אבטחה', 'שלוש הספרות בגב הכרטיס.')}${art}<div class="card list">${f('exp', 'תוקף', 'MM/YY', c.exp)}${f('cvv', 'קוד אבטחה', 'CVV', c.cvv)}</div><button class="btn" id="wnext" ${wok('expiry') ? '' : 'disabled'}>הבא</button>${fill}</form>`;
     if (step === 'ready') return `<div class="body">${top('<span style="width:44px"></span>', S.wallet ? 'הכרטיס מוכן' : 'מוסיפים את הכרטיס', S.wallet ? 'מעכשיו משלמים בלחיצה כפולה ומבט.' : 'מאמתים מול הבנק. זה לוקח כמה שניות.')}${art}<div class="c wst" role="status">${S.wallet ? `<i>${ic('check', 40)}</i>` : '<i class="spin"></i>'}</div></div>${S.wallet ? '<div class="foot"><button class="btn" data-act="wdone">סיום</button></div>' : ''}`;
-    return `<div class="body">${top(roundX, 'הוספת כרטיס', 'מקמי את הכרטיס בתוך המסגרת.')}<div class="cam ${S.seen ? 'seen' : ''}"><div class="cc"><span></span><b></b><span></span></div></div><p class="c b" role="status">${S.seen ? 'הכרטיס זוהה' : 'מחפשים כרטיס'}</p></div><div class="foot"><button class="btn o" data-act="wstep:number">הזנת פרטי הכרטיס ידנית</button></div>`; },
+    return `<form class="body" data-form="wallet">${top(roundX, 'הוספת כרטיס', 'בדקי שהפרטים תואמים לכרטיס שלך.')}${art}<div class="card list"><div class="wf"><span>שם</span><b dir="ltr">Dana Cohen</b></div>${f('num', 'מספר', '0000 0000 0000 0000', fmt4(c.num))}</div><button class="btn" id="wnext" ${c.num.length < 16 ? 'disabled' : ''}>הבא</button>${fill}</form>`; },
 
   photos: () => { const areas = ['הכל', ...new Set(S.bags.map(b => b.area))], a = S.bags.filter(b => S.area === 'הכל' || b.area === S.area), w = a.filter(isWait), g = a.filter(b => !isWait(b));
     return `<div class="body"><div class="between"><h1 class="h2">תמונות מהאיסוף</h1>${roundX}</div>
@@ -453,7 +454,7 @@ const AFTER = {
   },
   code() { if (!S.noscan && !S.offline) later(() => { S.noscan = true; render(); }, 10000); },
   map() { const c = $('.car', app); pickShop(S.shop); c.children[S.shop].scrollIntoView({ inline: 'center', block: 'nearest' }); let q; c.onscroll = () => { cancelAnimationFrame(q); q = requestAnimationFrame(() => { const k = inWay(); if (k !== S.shop) pickShop(k); }); }; panMap($('.map', app)); },
-  wallet(step) { if (step === 'ready' && !S.wallet) later(() => { S.wallet = true; render(); }, 1900); if (step !== 'number' && step !== 'expiry' && step !== 'ready') { S.seen = false; later(() => { S.seen = true; S.card.num = FAKE.num; render(); later(() => ACT.wstep('number'), 800); }, 2600); } },
+  wallet(step) { if (step === 'ready' && !S.wallet) later(() => { S.wallet = true; render(); }, 1900); },
   track() { if (S.sim) sim(); if (S.nobody && !S.moved) { const t = () => { const e = $('#cd'); if (e) { e.textContent = left(); later(t, 1000); } }; later(t, 1000); } },
 };
 
@@ -490,14 +491,13 @@ const ACT = {
   hotel: i => { S.hotel = +i; S.saved = false; if (+i === OTHER) { if (S.loc === 'busy') S.loc = false; render(); return $('#other').focus(); } if (+i === LOC && S.loc !== true) { S.loc = 'busy'; later(() => { if (S.loc !== 'busy') return; S.loc = true; S.pick = false; render(); }, 1100); } else { if (S.loc === 'busy') S.loc = false; S.pick = false; } render(); },
   sethotel: i => { S.hotel = +i; render(); toast('המלון הפעיל עודכן'); },
   setpay: p => { S.pay = p; if (p === 'apple' && !S.wallet) return ACT.setup('hello3'); go('hello3'); }, usepay: p => { S.pay = p; if (p === 'apple' && !S.wallet) return ACT.setup(); render(); },
-  setup: next => { S.wnext = next; go('wallet/scan'); }, wstep: k => { if (k === 'expiry') { S.card.exp = fmtE(FAKE.exp); S.card.cvv = FAKE.cvv; } go('wallet/' + k, true); }, // תוקף וקוד מתמלאים לבד
+  setup: next => { S.wnext = next; go('wallet/number'); }, wstep: k => { if (k === 'expiry') { S.card.exp = fmtE(FAKE.exp); S.card.cvv = FAKE.cvv; } go('wallet/' + k, true); }, // תוקף וקוד מתמלאים לבד
   wdone: () => S.wnext ? go(S.wnext, true) : back(),
-  wfill: k => { if (k === 'number') S.card.num = FAKE.num; else { S.card.exp = fmtE(FAKE.exp); S.card.cvv = FAKE.cvv; } render(); },
   tog: (k, e) => e.setAttribute('aria-checked', S.tog[k] = !S.tog[k]), desk: (_, e) => { e.setAttribute('aria-checked', S.desk = !S.desk); later(render, 300); }, slot: i => { S.slot = +i; render(); },
   unnote: () => { S.notice = null; render(); }, full: id => { S.full = S.full === id ? null : id; render(); },
   filter: p => { S.filter = p; render(); }, split: k => { S.split = k; render(); }, area: a => { S.area = a; render(); $('.sheet .body').scrollTop = 0; },
   photos: a => { S.area = a; go('photos'); }, ph: id => go('photo/' + id, true), shop: i => pickShop(+i, true), toshop: i => { S.shop = +i; go('map'); },
-  bright: () => { S.bright = !S.bright; render(); },
+  bright: () => { S.bright = !S.bright; render(); awake(S.bright); },
   removed: id => { const b = find(id); S.bags = S.bags.filter(x => x !== b); S.self.push(b); go('cart', true); toast(`<bdi>${b.s}</bdi> עברה לאיסוף עצמי`, () => ACT.restore(id)); },
   restore: id => { const b = S.self.find(x => x.id === id); if (!b) return; S.self = S.self.filter(x => x !== b); S.bags = sorted([...S.bags, b]); render(); },
   undo: () => { $('#toast').className = ''; toast.undo?.(); },
@@ -566,6 +566,16 @@ function dragSheet(el) {
   g.onpointermove = e => { if (y0 !== null) { y = Math.max(0, e.clientY - y0); el.style.transform = `translateY(${y}px)`; } };
   g.onpointerup = g.onpointercancel = () => { y0 = null; if (y > 90) back(); else el.style.transform = ''; y = 0; };
 }
+
+// ---------- בהירות ----------
+// אתר לא יכול להזיז את מד הבהירות של הטלפון. סרטון HDR לבן כן גורם למסך תומך להאיר מעבר ללבן הרגיל.
+// באפליקציה אמיתית: UIScreen.brightness באייפון, screenBrightness באנדרואיד.
+const HDR = ['(dynamic-range:high)', '(video-dynamic-range:high)'].some(q => matchMedia(q).matches);
+const GLOW = Object.assign(document.createElement('video'), { className: 'glow', muted: true, loop: true, playsInline: true, preload: 'auto', innerHTML: '<source src="assets/bright.mp4" type="video/mp4;codecs=hvc1"><source src="assets/bright.webm" type="video/webm">' });
+GLOW.setAttribute('playsinline', ''); GLOW.setAttribute('muted', ''); GLOW.setAttribute('aria-hidden', 'true'); GLOW.tabIndex = -1;
+let lock;
+async function awake(on) { try { if (on) { const l = await navigator.wakeLock.request('screen'); S.bright ? lock = l : l.release(); } else { GLOW.pause(); await lock?.release(); lock = null; } } catch { /* אין תמיכה: המסך פשוט ייכבה כרגיל */ } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.bright) { awake(true); GLOW.play().catch(() => {}); } });
 
 // ---------- שכבת ההצגה ----------
 let shown;
