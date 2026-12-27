@@ -93,9 +93,11 @@ s{color:var(--sub)}
 .dot{position:absolute;width:44px;height:44px;margin:-22px;display:grid;place-items:center}
 .dot::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);box-shadow:0 2px 6px #0003}
 .dot svg{position:relative}
-.how{display:flex;padding:14px 6px 0;text-align:center;flex-wrap:wrap;color:#757575;cursor:default;user-select:none;-webkit-user-select:none}
-.how b{width:100%;font-size:13px;font-weight:400;margin-bottom:8px}
-.how span{flex:1;font-size:12px;display:grid;justify-items:center;gap:4px}
+.how{padding:14px 0 0;color:var(--sub);cursor:default;user-select:none;-webkit-user-select:none}
+.how p{font-size:13px;margin-bottom:6px}
+.how ol{list-style:none;padding:0;display:flex;gap:14px;counter-reset:n}
+.how li{flex:1;font-size:13px;line-height:1.3;counter-increment:n;text-wrap:balance}
+.how li::before{content:counter(n);display:block;font-size:22px;font-weight:900;line-height:1.15;color:var(--ink)}
 
 /* מפה אמיתית: --x ו---y הם נקודת המיקוד, --dx ו---dy הגרירה */
 .geo{position:absolute;left:50%;top:50%;transform:translate(calc(var(--x) + var(--dx,0px)),calc(var(--y) + var(--dy,0px)));transition:transform .5s var(--ease)}
@@ -132,7 +134,8 @@ s{color:var(--sub)}
 .cart.hit .card{background:var(--fill);box-shadow:inset 0 0 0 1px var(--ink)}
 .slide{position:relative;height:64px;border-radius:32px;background:var(--fill);border:1.5px solid var(--line);display:grid;place-items:center;color:#5e5e5e;font-size:15px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .slide button{position:absolute;left:3px;top:2.5px;width:56px;height:56px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;touch-action:none;cursor:grab}
-.slide[aria-disabled=true] span{padding-left:56px}
+.slide.rl button{left:auto;right:3px}
+.slide[aria-disabled=true] span{padding-left:56px}.slide.rl[aria-disabled=true] span{padding:0 56px 0 0}
 .slide.back button{transition:transform .3s var(--ease)}
 .slide[aria-disabled=true] button{background:var(--ph);color:var(--sub);cursor:default}
 .fly{position:absolute;z-index:40;background:var(--ink);color:#fff;border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:10px;align-items:center;font-weight:700;font-size:26px;pointer-events:none}
@@ -161,6 +164,22 @@ details>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;alig
 details>summary::-webkit-details-marker{display:none}
 details>summary .i{transition:transform .2s}details[open]>summary .i{transform:rotate(-90deg)}
 .more{text-align:center;min-height:44px;font-weight:700;font-size:15px;text-decoration:underline;text-underline-offset:4px;width:100%}
+
+/* מה שכבר שולם נשאר בכרטיס לבן. מה שמשלמים עכשיו יושב על רקע כהה, צמוד לכפתור */
+.foot.due{background:var(--ink);color:#fff;border-radius:28px 28px 0 0;padding-top:18px;gap:16px}
+.ship{display:flex;align-items:center;gap:12px;font-size:17px}.ship .sm{color:#ccc}.ship .num{font-size:26px;font-weight:900}
+.ship.dark{background:var(--ink);color:#fff;border-radius:18px;padding:16px 18px}
+.foot.due .btn{background:#fff;color:var(--ink)}.foot.due .btn:hover{background:var(--fill)}
+.foot.due :focus-visible{outline-color:#fff}
+
+/* כמה שליחים */
+.crew{list-style:none;padding:0;display:grid;gap:12px}.crew li{display:flex;gap:12px;align-items:center}
+.av.num-av{background:var(--ink);color:#fff;font-weight:900;font-size:18px}
+.crew .steps{margin-top:5px}.crew .steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}.crew .steps .y{background:var(--ink)}.crew .steps .n{background:var(--sub)}
+.crew.flat{padding:8px 6px 8px 0}
+.pin .no{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:#fff;color:var(--ink);border:1.5px solid var(--ink);display:grid;place-items:center;font-size:13px;line-height:1}
+.pin.side-r{translate:44px 0}.pin.sm-p{width:38px;height:38px;margin:-19px}
+.pin[hidden]{display:none}
 
 /* גיליון */
 .scrim{position:absolute;inset:0;background:#1c1c1c66;z-index:10;animation:pop .2s;width:100%}
@@ -266,6 +285,8 @@ details>summary .i{transition:transform .2s}details[open]>summary .i{transform:r
 .sc[aria-current=true]{background:var(--demo)}.sc[aria-current=true] :is(b,span){color:#fff}
 .p-hits{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:14px;font-size:15px;cursor:pointer}
 .p-hits input{width:22px;height:22px;accent-color:var(--demo)}
+#ab{display:grid;gap:10px;font-size:14px}#ab .seg{background:#e4e4e4}#ab .seg button{padding:0 8px}#ab .demo{justify-self:start}
+#ab table{border-collapse:collapse;width:100%}#ab :is(th,td){padding:5px 0;text-align:center;font-weight:400;border-bottom:1.5px solid var(--line);font-variant-numeric:tabular-nums}#ab th[scope=row]{text-align:start}#ab thead th{font-weight:700}#ab p{color:#5e5e5e}#ab .link{font-size:13px;color:var(--ink)}
 #notes{display:none}
 
 /* ---------- דסקטופ ---------- */
