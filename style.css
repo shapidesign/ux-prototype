@@ -265,6 +265,14 @@ details>summary .i{transition:transform .2s}details[open]>summary .i{transform:r
 .wst{height:84px;display:grid;place-items:center}.wst i{width:76px;height:76px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;animation:grow .35s var(--ease)}
 .wst .spin{width:40px;height:40px;background:none;border:4px solid var(--line);border-top-color:var(--ink);animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 
+/* Apple Pay: כפתור הצד מצויר בקצה הימני, כמו באייפון */
+.side{position:absolute;right:0;bottom:calc(100% + 28px);display:flex;align-items:center;gap:4px;direction:ltr}
+.side span{background:var(--ink);color:#fff;border-radius:22px;padding:11px 18px;font-weight:700;direction:rtl}
+.side button{width:48px;height:112px;display:flex;justify-content:flex-end}
+.side i{width:14px;height:100%;border-radius:8px 0 0 8px;background:var(--demo);transition:width .1s}.side button:active i{width:7px}
+.mini{width:46px;height:30px;border-radius:6px;background:linear-gradient(135deg,#444,#161616);flex:none}
+.wst.ap{height:116px;align-content:center;gap:10px}
+
 /* אזורי לחיצה */
 .hits #app :is(button,a,summary,input,label){outline:1.5px solid var(--demo)!important;outline-offset:-1px;background-image:linear-gradient(#2456e61f,#2456e61f)}
 .hits #app [data-sz]{position:relative}

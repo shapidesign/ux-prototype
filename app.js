@@ -56,7 +56,7 @@ const isWait = b => S.wait.includes(b.id);
 const pickT = b => { if (S.picked?.[b.id]) return S.picked[b.id]; const m = 14 + S.bags.indexOf(b) * 2; return `20:${String(m).padStart(2, '0')}`; };
 
 // ---------- ניווט ----------
-const PARENT = { hello2: 'hello1', hello3: 'hello2', day: 'home', cart: 'day', receipt: 'cart', map: 'day', join: 'day', code: 'day', sum: 'day', confirm: 'sum', photos: 'track', photo: 'track', call: 'track', courier: 'track', done: 'track', rate: 'done', wallet: 'hello2', profile: 'home', shared: 'profile', chat: 'profile' };
+const PARENT = { hello2: 'hello1', hello3: 'hello2', day: 'home', cart: 'day', receipt: 'cart', map: 'day', join: 'day', code: 'day', sum: 'day', confirm: 'sum', apple: 'confirm', photos: 'track', photo: 'track', call: 'track', courier: 'track', done: 'track', rate: 'done', wallet: 'hello2', profile: 'home', shared: 'profile', chat: 'profile' };
 let keep = false;
 const go = (p, replace) => { const h = `#/${scn.id}/${p}`; if (replace) { keep = true; location.replace(h); } else location.hash = h; };
 const back = () => history.state?.d > 0 ? history.back() : go(parentOf(), true); // אין לאן לחזור: מחליפים את המסך, כדי לא להיתקע בלולאה
@@ -73,14 +73,15 @@ function onRoute() {
   else { dir = history.state.d < depth ? 'b' : 'f'; depth = history.state.d; }
   keep = false;
   if (['receipt', 'photo', 'remove'].includes(name) && !find(param)) return go('day', true);
-  if (name === 'confirm' && !S.bags.length) return go('day', true);
+  S.ap = ''; S.tap = 0;
+  if (['confirm', 'apple'].includes(name) && !S.bags.length) return go('day', true);
   if (name === 'code' && S.closed) return go('day', true);
   if (['track', 'photos', 'photo', 'call', 'courier', 'done', 'rate'].includes(name) && !S.paid) { if (!S.bags.length) return go('day', true); ship(); }
   if (name !== 'code' && S.bright) { S.bright = false; awake(false); }
   render(true); AFTER[name]?.(param);
 }
 
-const SHEETS = { join: 'day', confirm: 'sum', photos: 'track', photo: 'track', call: 'track', remove: 'receipt' };
+const SHEETS = { join: 'day', confirm: 'sum', apple: 'sum', photos: 'track', photo: 'track', call: 'track', remove: 'receipt' };
 let lastName = ''; const IMG = {};
 function render(fresh) {
   const [, name, param] = route(), same = !fresh;
@@ -153,6 +154,8 @@ function carryPick() {
   const l = loads(), opt = (k, icon, t, s) => `<button class="card item ${(S.carry === k) ? 'k' : ''}" role="radio" aria-checked="${S.carry === k}" data-act="carry:${k}">${ic(icon, 26)}<span class="stack grow"><b style="font-size:17px">${t}</b><span class="sub sm">${s}</span></span><i class="rad"></i></button>`;
   return `<div class="col" role="radiogroup" aria-label="איך זה מגיע"><span class="lbl">איך זה מגיע?</span>${opt('car', 'truck', 'רכב אחד', 'הכל מגיע יחד, במסירה אחת')}${opt('team', 'moto', `${l.length} שליחים על אופנוע`, `${l.length} מסירות, הראשונה כ־${1300 - l[0].eta} דקות קודם`)}<p class="sub sm">${bags(S.bags.length)} לא נכנסות על אופנוע אחד. המחיר זהה, ${nis(fee(S.bags.length))}.</p></div>`;
 }
+const isSplit = () => S.friends.length > 0 && S.payer === 'split';
+const due = () => isSplit() ? Math.round(100 * (share(ME) + (S.friendDecline ? share(S.friendDecline) : 0))) / 100 : fee(S.bags.length);
 // משלוח משותף: אחת משלמת על הכל, או שכל אחת מחויבת בכרטיס שלה
 function payPick() {
   const one = S.payer === 'one', opt = (k, icon, t, s) => `<button class="card item ${S.payer === k ? 'k' : ''}" role="radio" aria-checked="${S.payer === k}" data-act="payer:${k}">${ic(icon, 24)}<span class="stack grow"><b style="font-size:17px">${t}</b><span class="sub sm">${s}</span></span><i class="rad"></i></button>`;
@@ -171,7 +174,7 @@ const rateCta = () => { const t = tipOf(); return `<span>${t ? `${S.stars ? 'ש�
 // ---------- מסכים ----------
 const SCREENS = {
   hello1: () => hello(1, 'hotel', 'איפה ישנים?', hotels([2, 3]), [S.hotel === LOC || S.hotel === OTHER ? 'כן, לכאן' : 'כן, זה המלון', `id="hok" data-go="hello2" ${hotelOk() ? '' : 'disabled'}`]),
-  hello2: () => hello(2, 'card', 'איך משלמים?', '<p class="sub" style="font-size:17px">רק בסוף היום, על משלוח אחד.</p>', ['Apple Pay', 'data-act="setpay:apple"'], ['כרטיס אחר', 'data-act="setpay:card"']),
+  hello2: () => hello(2, 'card', 'איך משלמים?', '<p class="sub" style="font-size:17px">רק בסוף היום, על משלוח אחד.</p><p class="sub">ב־Apple Pay מאשרים בלחיצה כפולה, בלי להקליד כרטיס.</p>', ['Apple Pay', 'data-act="setpay:apple"'], ['הוספת כרטיס אשראי', 'data-act="setpay:card"']),
   hello3: () => hello(3, 'bell', 'מה לעדכן?', togList() + '<p class="sub sm">הכל דלוק כברירת מחדל. אפשר לשנות בכל רגע בפרופיל.</p>', ['המשך', 'data-go="home"']),
 
   home: () => `<div class="home"><button class="round" style="align-self:flex-end" data-go="profile" aria-label="פרופיל והגדרות">${ic('user', 24)}</button>
@@ -263,7 +266,7 @@ const SCREENS = {
   },
 
   confirm: () => {
-    const multi = S.friends.length > 0, sp = multi && S.payer === 'split', fd = sp && S.friendDecline, f = nis(sp ? Math.round(100 * (share(ME) + (fd ? share(fd) : 0))) / 100 : fee(S.bags.length));
+    const multi = S.friends.length > 0, sp = isSplit(), fd = sp && S.friendDecline, f = nis(due());
     return `<div class="body"><h1 class="h1">רגע לפני ששולחים</h1>
     <div class="col"><span class="lbl">לאן?</span>${S.pick ? hotels([2, 3, ABROAD]) : `<div class="card k item">${ic(S.hotel === LOC ? 'pin' : 'hotel')}<span class="stack grow"><b class="clip">${hname(S.hotel)}</b><span class="sub sm">${HOTELS[S.hotel].s}</span></span><button class="link" style="padding:0 4px" data-act="pickhotel">שינוי</button></div>`}
       ${S.hotel === ABROAD ? notice('alert', 'המלון הזה במילאנו', 'השקיות נמצאות בניו יורק, ולכן אי אפשר לשלוח לשם. בחרי מלון בניו יורק.') : ''}</div>
@@ -273,10 +276,16 @@ const SCREENS = {
     ${multi ? payPick() : ''}
     ${fd ? notice('alert', `הכרטיס של ${fd} נדחה`, `המשלוח יוצא בכל מקרה. החלק שלה, ${nis(share(fd))}, יתווסף אלייך ונשלח לה בקשה להחזיר.`, `<button class="link start" data-act="remind">${S.reminded ? 'התזכורת נשלחה' : `לשלוח ל${fd} תזכורת עכשיו`}</button>`) : ''}
     ${S.failed ? `<div role="alert">${notice('alert', 'התשלום לא עבר', 'Apple Pay דחה את החיוב. לא חויבת, והשקיות שמורות עד 23:00.')}</div>`
-      : `<div class="box col fill"><div class="between"><span style="display:flex;gap:10px">${ic('card')}${sp ? 'החיוב שלך' : 'תשלום'} · ${pay()}</span><b class="num" style="font-size:18px">${f}</b></div>${sp ? `<p class="sub sm">${fd ? `כולל ${nis(share(fd))} של ${fd}, עד שתחזיר לך.` : `${S.friends.map(p => `${p} ${nis(share(p))}`).join(' · ')}. יורד אוטומטית מהכרטיס של כל אחת.`}</p>` : multi ? '<p class="sub sm">החברות לא מחויבות על המשלוח.</p>' : ''}</div>`}</div>
-    <div class="foot">${S.failed ? `<button class="btn" data-act="paycard"><span>לשלם ${f} בכרטיס ${L('4411')}</span></button><button class="link" data-act="pay">לנסות שוב ב־Apple Pay</button>`
+      : `<div class="box col fill"><div class="between"><span style="display:flex;gap:10px">${ic('card')}${sp ? 'החיוב שלך' : 'תשלום'} · ${pay()}</span><b class="num" style="font-size:18px">${f}</b></div>${sp ? `<p class="sub sm">${fd ? `כולל ${nis(share(fd))} של ${fd}, עד שתחזיר לך.` : `${S.friends.map(p => `${p} ${nis(share(p))}`).join(' · ')}. יורד אוטומטית מהכרטיס של כל אחת.`}</p>` : multi ? '<p class="sub sm">החברות לא מחויבות על המשלוח.</p>' : ''}<button class="link start" data-act="${S.pay === 'apple' ? 'usepay:card' : 'usepay:apple'}">${S.pay !== 'apple' ? 'לשלם ב־Apple Pay' : S.wallet ? `לשלם בכרטיס ${L('4411')}` : 'הוספת כרטיס אשראי'}</button></div>`}</div>
+    <div class="foot">${S.failed ? `<button class="btn" data-act="paycard"><span>${S.wallet ? `לשלם ${f} בכרטיס ${L('4411')}` : 'הוספת כרטיס אשראי'}</span></button><button class="link" data-act="pay">לנסות שוב ב־Apple Pay</button>`
       : `<button class="btn" id="hok" data-act="pay" ${S.busy || S.hotel === ABROAD || !hotelOk() ? 'disabled' : ''}>${S.busy ? 'רגע, מאשרים' : 'תשלום ושליחה'}</button><button class="link" data-act="today">חזרה לקניות</button>`}</div>`;
   },
+
+  // הדמיה של Apple Pay. אתר לא מקבל את הלחיצה על כפתור הצד האמיתי, ולכן הוא מצויר על המסך בכחול של שכבת ההדגמה.
+  apple: () => `${S.ap ? '' : `<div class="side"><span id="ap-hint" role="status">לחיצה כפולה לאישור</span><button data-act="dbl" aria-label="הדגמה: כפתור הצד. לחיצה כפולה לאישור התשלום"><i></i></button></div>`}
+    <div class="body"><div class="between"><h1 class="h2">${L('Apple Pay')}</h1>${S.ap ? '<span style="height:44px"></span>' : roundX}</div>
+    <div class="card list"><div class="item"><i class="mini"></i><span class="stack grow"><b>הכרטיס ב־Wallet</b><span class="sub sm">מסתיים ב־${L('7702')}</span></span></div><div class="item">${ic(rideIcon())}<span class="stack grow"><span>משלוח למלון</span><span class="sub sm clip">${hname(S.hotel)}</span></span><b class="num" style="font-size:22px">${nis(due())}</b></div></div>
+    <div class="c wst ap" role="status">${S.ap === 'ok' ? `<i>${ic('check', 40)}</i><b>בוצע</b>` : S.ap ? `<i class="spin"></i><b>${L('Face ID')}</b>` : '<span class="sub">לוחצים פעמיים על כפתור הצד</span>'}</div></div>`,
 
   track: () => {
     const n = S.bags.length, w = S.bags.filter(isWait), got = n - w.length, many = n > 5, order = many ? [...w, ...S.bags.filter(b => !isWait(b)).reverse()] : [...S.bags.filter(b => !isWait(b)), ...w];
@@ -308,11 +317,11 @@ const SCREENS = {
 
   wallet: step => { const c = S.card, dot = c.num.padEnd(16, '•').replace(/(.{4})(?=.)/g, '$1 ');
     const art = `<div class="cc dark" dir="ltr"><span>Credit</span><b id="cc-n">${dot}</b><span class="between"><span>DANA COHEN</span><span id="cc-e">${c.exp || '••/••'}</span></span></div>`;
-    const top = (b, t, s) => `<div class="between">${b}<span class="sub sm b">${L('Apple Pay')}</span><span style="width:44px"></span></div><div><h1 class="h1 c">${t}</h1><p class="sub c" style="margin-top:6px">${s}</p></div>`;
+    const top = (b, t, s) => `<div class="between">${b}<span class="sub sm b">כרטיס אשראי</span><span style="width:44px"></span></div><div><h1 class="h1 c">${t}</h1><p class="sub c" style="margin-top:6px">${s}</p></div>`;
     const prev = k => `<button class="round" data-act="wstep:${k}" aria-label="חזרה">${ic('back', 24)}</button>`, f = (k, l, ph, v) => `<label class="wf"><span>${l}</span><input data-fake="${k}" inputmode="numeric" autocomplete="off" dir="ltr" placeholder="${ph}" value="${v}"></label>`;
     const fill = `<p class="fake">הדגמה: כרטיס לדוגמה שמולא מראש. לא נשמרים פרטים אמיתיים.</p>`;
     if (step === 'expiry') return `<form class="body" data-form="wallet">${top(prev('number'), 'תוקף וקוד אבטחה', 'שלוש הספרות בגב הכרטיס.')}${art}<div class="card list">${f('exp', 'תוקף', 'MM/YY', c.exp)}${f('cvv', 'קוד אבטחה', 'CVV', c.cvv)}</div><button class="btn" id="wnext" ${wok('expiry') ? '' : 'disabled'}>הבא</button>${fill}</form>`;
-    if (step === 'ready') return `<div class="body">${top('<span style="width:44px"></span>', S.wallet ? 'הכרטיס מוכן' : 'מוסיפים את הכרטיס', S.wallet ? 'מעכשיו משלמים בלחיצה כפולה ומבט.' : 'מאמתים מול הבנק. זה לוקח כמה שניות.')}${art}<div class="c wst" role="status">${S.wallet ? `<i>${ic('check', 40)}</i>` : '<i class="spin"></i>'}</div></div>${S.wallet ? '<div class="foot"><button class="btn" data-act="wdone">סיום</button></div>' : ''}`;
+    if (step === 'ready') return `<div class="body">${top('<span style="width:44px"></span>', S.wallet ? 'הכרטיס מוכן' : 'מוסיפים את הכרטיס', S.wallet ? 'הוא שמור לתשלום על המשלוח.' : 'מאמתים מול הבנק. זה לוקח כמה שניות.')}${art}<div class="c wst" role="status">${S.wallet ? `<i>${ic('check', 40)}</i>` : '<i class="spin"></i>'}</div></div>${S.wallet ? '<div class="foot"><button class="btn" data-act="wdone">סיום</button></div>' : ''}`;
     return `<form class="body" data-form="wallet">${top(roundX, 'הוספת כרטיס', 'בדקי שהפרטים תואמים לכרטיס שלך.')}${art}<div class="card list"><div class="wf"><span>שם</span><b dir="ltr">Dana Cohen</b></div>${f('num', 'מספר', '0000 0000 0000 0000', fmt4(c.num))}</div><button class="btn" id="wnext" ${c.num.length < 16 ? 'disabled' : ''}>הבא</button>${fill}</form>`; },
 
   photos: () => { const areas = ['הכל', ...new Set(S.bags.map(b => b.area))], a = S.bags.filter(b => S.area === 'הכל' || b.area === S.area), w = a.filter(isWait), g = a.filter(b => !isWait(b));
@@ -356,7 +365,7 @@ const SCREENS = {
   profile: () => `<div class="body"><div class="between">${'<span></span>'}${roundX}</div><div style="display:flex;gap:14px;align-items:center"><span class="av" style="width:72px;height:72px;font-size:26px">ד</span><div><h1 class="h1">דנה כהן</h1><p class="sub">3 טיולים · 14 שקיות שלא סחבת</p></div></div>
     <div class="col"><h2 class="lbl">מלונות מועדפים</h2><div class="card list">${HOTELS.map((h, i) => i === LOC && S.loc !== true || i === OTHER && !S.other.trim() ? '' : row(i === LOC ? 'pin' : i ? 'star' : 'hotel', hname(i), h.s, i === S.hotel ? '<span class="sub sm">פעיל</span>' : '', `data-act="sethotel:${i}"`)).join('')}${row('plus', 'הוספת מלון', '', null, 'data-act="nope"')}</div></div>
     <div class="col"><h2 class="lbl">משלוח משותף</h2><div class="card list">${row('users', S.friends.length ? `${ME}, ${S.friends[0]}${S.friends.length > 1 ? ` ועוד ${S.friends.length - 1}` : ''}` : 'רק את, בינתיים', S.friends.length ? (S.payer === 'one' ? 'תשלום אחד, עלייך' : S.split === 'bags' ? 'חלוקה לפי כמות שקיות' : 'חלוקה שווה') : 'אפשר להזמין חברות', null, 'data-go="shared"')}</div></div>
-    <div class="col"><h2 class="lbl">אמצעי תשלום</h2><div class="card list">${row('card', 'Apple Pay', S.pay === 'apple' ? 'ראשי' : '', '', 'data-act="usepay:apple"')}${row('card', 'כרטיס אשראי', `מסתיים ב־4411${S.pay === 'card' ? ' · ראשי' : ''}`, '', 'data-act="usepay:card"')}</div></div>
+    <div class="col"><h2 class="lbl">אמצעי תשלום</h2><div class="card list">${row('card', 'Apple Pay', `לחיצה כפולה לאישור${S.pay === 'apple' ? ' · ראשי' : ''}`, '', 'data-act="usepay:apple"')}${S.wallet ? row('card', 'כרטיס אשראי', `מסתיים ב־4411${S.pay === 'card' ? ' · ראשי' : ''}`, '', 'data-act="usepay:card"') : row('plus', 'הוספת כרטיס אשראי', 'הזנה ידנית', null, 'data-act="setup"')}</div></div>
     <div class="col"><h2 class="lbl">התראות</h2>${togList()}</div>
     <div class="col"><h2 class="lbl">עזרה</h2><div class="card list">${row('help', 'איך זה עובד', '3 צעדים קצרים', null, 'data-go="hello1"')}${row('chat', 'צ׳אט תמיכה', 'בוט + נציג אנושי', null, 'data-go="chat"')}</div></div>
     <button class="btn o s" data-act="nope">${ic('out')}התנתקות</button><button class="link demo-l" data-act="panel">להדגמה: מצבי קצה</button></div>`,
@@ -499,7 +508,8 @@ const AFTER = {
   },
   code() { if (!S.noscan && !S.offline) later(() => { S.noscan = true; render(); }, 10000); },
   map() { const c = $('.car', app); pickShop(S.shop); c.children[S.shop].scrollIntoView({ inline: 'center', block: 'nearest' }); let q; c.onscroll = () => { cancelAnimationFrame(q); q = requestAnimationFrame(() => { const k = inWay(); if (k !== S.shop) pickShop(k); }); }; panMap($('.map', app)); },
-  wallet(step) { if (step === 'ready' && !S.wallet) later(() => { S.wallet = true; render(); }, 1900); },
+  wallet(step) { if (step === 'ready' && !S.wallet) later(() => { S.wallet = true; S.pay = 'card'; S.failed = false; render(); }, 1900); },
+  confirm() { if (S.failed) $('.sheet [role=alert]')?.scrollIntoView({ block: 'nearest' }); },
   track() { if (S.sim) sim(); if (S.nobody && !S.moved) { const t = () => { const e = $('#cd'); if (e) { e.textContent = left(); later(t, 1000); } }; later(t, 1000); } },
 };
 
@@ -526,6 +536,8 @@ function say(t) {
 }
 const bottom = () => { const b = $('.scr .body', app); b.scrollTop = b.scrollHeight; };
 
+function launch(replace) { S.wait = S.bags.map(b => b.id); S.crew = null; ship(); S.sim = true; go('track', replace); }
+
 // ---------- פעולות ----------
 const ACT = {
   back: () => back(), today: () => go('day'),
@@ -538,7 +550,7 @@ const ACT = {
   saved: () => { S.saved = !S.saved; render(); },
   hotel: i => { S.hotel = +i; S.saved = false; if (+i === OTHER) { if (S.loc === 'busy') S.loc = false; render(); return $('#other').focus(); } if (+i === LOC && S.loc !== true) { S.loc = 'busy'; later(() => { if (S.loc !== 'busy') return; S.loc = true; S.pick = false; render(); }, 1100); } else { if (S.loc === 'busy') S.loc = false; S.pick = false; } render(); },
   sethotel: i => { S.hotel = +i; render(); toast('המלון הפעיל עודכן'); },
-  setpay: p => { S.pay = p; if (p === 'apple' && !S.wallet) return ACT.setup('hello3'); go('hello3'); }, usepay: p => { S.pay = p; if (p === 'apple' && !S.wallet) return ACT.setup(); render(); },
+  setpay: p => { if (p === 'card' && !S.wallet) return ACT.setup('hello3'); S.pay = p; go('hello3'); }, usepay: p => { if (p === 'card' && !S.wallet) return ACT.setup(); S.pay = p; render(); },
   setup: next => { S.wnext = next; go('wallet/number'); }, wstep: k => { if (k === 'expiry') { S.card.exp = fmtE(FAKE.exp); S.card.cvv = FAKE.cvv; } go('wallet/' + k, true); }, // תוקף וקוד מתמלאים לבד
   wdone: () => S.wnext ? go(S.wnext, true) : back(),
   tog: (k, e) => e.setAttribute('aria-checked', S.tog[k] = !S.tog[k]), desk: (_, e) => { e.setAttribute('aria-checked', S.desk = !S.desk); later(render, 300); }, slot: i => { S.slot = +i; render(); },
@@ -561,8 +573,14 @@ const ACT = {
   carry: k => { S.carry = k; S.crew = null; render(); },
   payer: k => { S.payer = k; render(); },
   remind: () => { S.reminded = true; render(); },
-  pay: () => { if (S.pay === 'apple' && !S.wallet) return ACT.setup(); S.failed = false; S.busy = true; render(); later(() => { S.busy = false; if (S.decline && S.pay === 'apple') { S.failed = true; render(); $('.sheet [role=alert]')?.scrollIntoView({ block: 'nearest' }); } else { S.wait = S.bags.map(b => b.id); S.crew = null; ship(); S.sim = true; go('track'); } }, 900); },
-  paycard: () => { S.pay = 'card'; ACT.pay(); },
+  pay: () => { S.failed = false; if (S.pay === 'apple') return go('apple'); if (!S.wallet) return ACT.setup(); S.busy = true; render(); later(() => { S.busy = false; launch(); }, 900); },
+  paycard: () => { if (!S.wallet) return ACT.setup(); S.pay = 'card'; ACT.pay(); },
+  dbl: () => { // שתי לחיצות בתוך 600 אלפיות. בלי render בין הלחיצות, כדי שהכפתור לא יוחלף באמצע
+    const t = Date.now(); if (S.ap) return;
+    if (t - S.tap > 600) { S.tap = t; $('#ap-hint').textContent = 'ועוד לחיצה אחת'; return later(() => { if (S.tap === t && !S.ap) $('#ap-hint').textContent = 'לחיצה כפולה לאישור'; }, 1200); }
+    S.ap = 'face'; navigator.vibrate?.(30); render();
+    later(() => { if (S.decline) { S.failed = true; return back(); } S.ap = 'ok'; render(); later(() => launch(true), 900); }, 1100);
+  },
   oklate: () => { S.okLate = true; render(); }, move: () => { S.moved = true; render(); }, unmove: () => { S.moved = false; render(); AFTER.track(); },
   down: () => { S.desk = false; toast('אמרנו לז׳ואאו שאת בדרך'); go('done'); },
   tick: () => { S.wait = []; go('done'); }, run: () => { S.sim = true; S.okLate = true; sim(); },
@@ -571,7 +589,7 @@ const ACT = {
   tip: t => { t = t === 'x' ? t : +t; S.tip = S.tip === t ? 0 : t; render(); if (S.tip === 'x') $('#tipx').focus(); },
   rated: () => { const t = tipOf(); if (S.stars && !isTeam()) mine = [ME, S.stars, 'עכשיו', [S.note.trim(), ...S.why].filter(Boolean).join(' · ')];
     ACT.thanks(); toast(t ? `תודה! ${nis(t)} עברו ל${toCrew()}` : 'תודה, הדירוג נשמר'); },
-  thanks: () => { const n = S.bags.length; reset('start'); S.done = S.wallet = true; toast(`${bags(n)}, ואף אחת לא סחבת`); go('home'); },
+  thanks: () => { const n = S.bags.length, { wallet, pay } = S; reset('start'); Object.assign(S, { done: true, wallet, pay }); toast(`${bags(n)}, ואף אחת לא סחבת`); go('home'); },
   nope: () => toast('עוד לא חלק מהפרוטוטייפ'),
   say, pic: () => say('#'), human: () => { S.chat.push(['b', 'מעבירה אותך לנציגה. זמן המתנה: בערך 2 דקות. השיחה הזו כבר אצלה.']); render(); bottom(); },
 };
